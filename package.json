@@ -1,0 +1,12 @@
+{
+  "name": "zaehler-doppelkopf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Punkte-Zähler für Doppelkopf (PWA, 4, 5 oder 6 Spieler)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "python3 -m http.server 8090"
+  },
+  "license": "MIT"
+}
