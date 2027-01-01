@@ -1,6 +1,6 @@
 // Spiellogik für Doppelkopf. Ohne DOM, damit die Tests ohne Browser laufen.
 // Grundlage: Turnier-Spielregeln des Deutschen Doppelkopf-Verbands (TSR, Stand 21.02.2026),
-// Normalspiel. Fundstellen stehen in docs/regeln.md.
+// Normalspiel und Soli. Fundstellen stehen in docs/regeln.md.
 //
 // Ein Spiel wird aus seinen Eingaben berechnet. Der Stand entsteht aus der Ereignisliste.
 
@@ -12,12 +12,28 @@ export const STORAGE_KEY = 'doppelkopf-zaehler:v1';
 export const ZIELE = [null, 24, 30]; // Spiele je Runde; null = ohne Ziel
 
 // Spielmodi. `aussetzen` Spieler setzen je Spiel aus, `re` ist die Größe der Re-Partei.
+// `solo`: in diesem Modus gibt es Soli. Für „drei Re-Damen“ regelt der DDV-Text nichts dazu.
 export const MODI = {
-  vier: { spieler: 4, aussetzen: 0, re: 2, name: 'Vier Spieler' },
-  fuenf: { spieler: 5, aussetzen: 1, re: 2, name: 'Fünf Spieler, der Geber setzt aus' },
-  sechsAussetzen: { spieler: 6, aussetzen: 2, re: 2, name: 'Sechs Spieler, zwei setzen aus' },
-  sechsReDamen: { spieler: 6, aussetzen: 0, re: 3, name: 'Sechs Spieler, drei Re-Damen' },
+  vier: { spieler: 4, aussetzen: 0, re: 2, solo: true, name: 'Vier Spieler' },
+  fuenf: { spieler: 5, aussetzen: 1, re: 2, solo: true, name: 'Fünf Spieler, der Geber setzt aus' },
+  sechsAussetzen: { spieler: 6, aussetzen: 2, re: 2, solo: true, name: 'Sechs Spieler, zwei setzen aus' },
+  sechsReDamen: { spieler: 6, aussetzen: 0, re: 3, solo: false, name: 'Sechs Spieler, drei Re-Damen' },
 };
+
+// Spielarten. `normal` ist das Normalspiel; die anderen sind Soli (TSR 2.3.3).
+// Alle sieben Soli gibt es laut TSR, deshalb sind sie standardmäßig eingeschaltet.
+export const SPIELARTEN = {
+  normal: { name: 'Normalspiel', fundstelle: 'TSR 2.3.4' },
+  'farbe-kreuz': { name: 'Farbsolo Kreuz', fundstelle: 'TSR 2.3.3, 2.3.5' },
+  'farbe-pik': { name: 'Farbsolo Pik', fundstelle: 'TSR 2.3.3, 2.3.5' },
+  'farbe-herz': { name: 'Farbsolo Herz', fundstelle: 'TSR 2.3.3, 2.3.5' },
+  'farbe-karo': { name: 'Farbsolo Karo', fundstelle: 'TSR 2.3.3, 2.3.5' },
+  dame: { name: 'Damensolo', fundstelle: 'TSR 2.3.3, 2.3.6' },
+  bube: { name: 'Bubensolo', fundstelle: 'TSR 2.3.3, 2.3.6' },
+  fleischlos: { name: 'Fleischloser (Asse-Solo)', fundstelle: 'TSR 2.3.3, 2.3.7' },
+};
+export const SOLO_ARTEN = Object.keys(SPIELARTEN).filter((k) => k !== 'normal');
+export const STANDARD_SOLI = SOLO_ARTEN;
 
 // Absagen (TSR 6.3.1). `ziel` ist die Augenzahl, die die absagende Partei braucht.
 // `gegen` ist die Schwelle für den Zusatzpunkt „erreicht gegen Absage“ (TSR 7.2.2 e/f).
@@ -57,6 +73,10 @@ export function pruefeSpiel(eingabe, modus) {
   if (!m) throw new RangeError('Unbekannter Spielmodus.');
   const s = normalisiereEingabe(eingabe);
   const n = m.spieler;
+  const solo = s.art !== 'normal';
+
+  if (!SPIELARTEN[s.art]) throw new RangeError('Unbekannte Spielart.');
+  if (solo && !m.solo) throw new RangeError('In diesem Modus gibt es keine Soli.');
 
   const istIndex = (i) => Number.isInteger(i) && i >= 0 && i < n;
   if (!s.aussetzer.every(istIndex) || !s.re.every(istIndex)) {
@@ -74,7 +94,12 @@ export function pruefeSpiel(eingabe, modus) {
           : `Wähle genau ${m.aussetzen} Spieler, die aussetzen.`,
     );
   }
-  if (s.re.length !== m.re) {
+  if (solo) {
+    if (s.re.length !== 1) throw new RangeError('Beim Solo spielt genau 1 Spieler allein (Solospieler).');
+    if (s.karlchen !== null || PARTEIEN.some((p) => s.sonder[p].doppelkopf > 0 || s.sonder[p].fuchs > 0)) {
+      throw new RangeError('Beim Solo gibt es keine Sonderpunkte (TSR 7.2.4).');
+    }
+  } else if (s.re.length !== m.re) {
     throw new RangeError(`Wähle genau ${m.re} Spieler für die Re-Partei.`);
   }
   if (!Number.isInteger(s.augenRe) || s.augenRe < 0 || s.augenRe > AUGEN_GESAMT) {
@@ -131,6 +156,7 @@ function normalisiereEingabe(e = {}) {
     fuchs: Number(x.fuchs ?? 0),
   });
   return {
+    art: e.art ?? 'normal', // ältere Einträge ohne Spielart sind Normalspiele
     aussetzer: [...(e.aussetzer ?? [])].map(Number),
     re: [...(e.re ?? [])].map(Number),
     augenRe: Number(e.augenRe),
@@ -175,28 +201,31 @@ export function auswerten(eingabe, modus) {
   const s = pruefeSpiel(eingabe, modus);
   const augen = { re: s.augenRe, kontra: AUGEN_GESAMT - s.augenRe };
   const sieger = ermittleSieger(augen, s);
+  const solo = s.art !== 'normal';
 
-  // Sonderpunkte (TSR 7.2.3). Die Gegenpartei gewonnen: 1 Punkt gegen die Kreuz-Damen.
+  // Sonderpunkte (TSR 7.2.3). Nur beim Normalspiel. Die Gegenpartei gewonnen: 1 Punkt gegen die Kreuz-Damen.
   const sonder = { re: 0, kontra: 0 };
   const posten = [];
-  for (const p of PARTEIEN) {
-    const so = s.sonder[p];
-    if (so.doppelkopf > 0) {
-      sonder[p] += so.doppelkopf;
-      posten.push({ seite: 'sonder', partei: p, wert: so.doppelkopf, text: `Doppelkopf (${so.doppelkopf}×)` });
+  if (!solo) {
+    for (const p of PARTEIEN) {
+      const so = s.sonder[p];
+      if (so.doppelkopf > 0) {
+        sonder[p] += so.doppelkopf;
+        posten.push({ seite: 'sonder', partei: p, wert: so.doppelkopf, text: `Doppelkopf (${so.doppelkopf}×)` });
+      }
+      if (so.fuchs > 0) {
+        sonder[p] += so.fuchs;
+        posten.push({ seite: 'sonder', partei: p, wert: so.fuchs, text: `Fuchs gefangen (${so.fuchs}×)` });
+      }
+      if (s.karlchen === p) {
+        sonder[p] += 1;
+        posten.push({ seite: 'sonder', partei: p, wert: 1, text: 'Karlchen (Kreuz-Bube macht den letzten Stich)' });
+      }
     }
-    if (so.fuchs > 0) {
-      sonder[p] += so.fuchs;
-      posten.push({ seite: 'sonder', partei: p, wert: so.fuchs, text: `Fuchs gefangen (${so.fuchs}×)` });
+    if (sieger === 'kontra') {
+      sonder.kontra += 1;
+      posten.push({ seite: 'sonder', partei: 'kontra', wert: 1, text: 'Gegen die Kreuz-Damen gewonnen' });
     }
-    if (s.karlchen === p) {
-      sonder[p] += 1;
-      posten.push({ seite: 'sonder', partei: p, wert: 1, text: 'Karlchen (Kreuz-Bube macht den letzten Stich)' });
-    }
-  }
-  if (sieger === 'kontra') {
-    sonder.kontra += 1;
-    posten.push({ seite: 'sonder', partei: 'kontra', wert: 1, text: 'Gegen die Kreuz-Damen gewonnen' });
   }
   const netto = sonder.re - sonder.kontra; // TSR 7.2.3: Sonderpunkte werden zuerst verrechnet
 
@@ -241,13 +270,17 @@ export function auswerten(eingabe, modus) {
     vRe = (erreicht('re') ? 1 : 0) - (erreicht('kontra') ? 1 : 0) + netto;
   }
 
-  // Jeder Spieler: Plus für die Siegerpartei, Minus für die Verlierer, 0 beim Aussetzen (TSR 10.1.2)
+  // Jeder Spieler: Plus für die Siegerpartei, Minus für die Verlierer, 0 beim Aussetzen (TSR 10.1.2).
+  // Beim Solo zählt der Solospieler dreifach, jeder der drei Gegner einfach (TSR 7.2.4).
+  // Die Summe ist damit immer 0.
+  const kontraZahl = MODI[modus].spieler - MODI[modus].aussetzen - s.re.length;
+  const faktor = kontraZahl / s.re.length;
   const delta = Array.from({ length: MODI[modus].spieler }, (_, i) => {
     if (s.aussetzer.includes(i)) return 0;
-    return s.re.includes(i) ? vRe : negiere(vRe);
+    return s.re.includes(i) ? vRe * faktor : negiere(vRe);
   });
 
-  return { augen, sieger, vRe, delta, posten, sonder, aussetzer: s.aussetzer, re: s.re };
+  return { art: s.art, solo: solo, augen, sieger, vRe, faktor, delta, posten, sonder, aussetzer: s.aussetzer, re: s.re };
 }
 
 // Standardmäßig setzt nur der Geber aus (fünf Spieler) oder das Paar, das der Reihe nach wechselt.
@@ -260,7 +293,8 @@ export function vorschlagAussetzer(modus, rundenNr) {
   return Array.from({ length: m.aussetzen }, (_, i) => k * m.aussetzen + i);
 }
 
-export function neuesSpiel({ modus, spieler, ziel = null }) {
+// `soli`: die vom Spielleiter erlaubten Soli (Schlüssel aus SOLO_ARTEN). Standard: alle.
+export function neuesSpiel({ modus, spieler, ziel = null, soli = STANDARD_SOLI }) {
   const m = MODI[modus];
   if (!m) throw new RangeError('Unbekannter Spielmodus.');
   if (!Array.isArray(spieler) || spieler.length !== m.spieler) {
@@ -268,7 +302,13 @@ export function neuesSpiel({ modus, spieler, ziel = null }) {
   }
   if (!ZIELE.includes(ziel)) throw new RangeError('Unbekanntes Ziel.');
   const namen = spieler.map((n, i) => String(n ?? '').trim().slice(0, MAX_NAME_LAENGE) || `Spieler ${i + 1}`);
-  return { version: 1, modus, spieler: namen, ziel, ereignisse: [], naechsteId: 1 };
+  return { version: 1, modus, spieler: namen, ziel, soli: leseSoli(soli), ereignisse: [], naechsteId: 1 };
+}
+
+// Nur bekannte Soli, in fester Reihenfolge. Unbekannte Einträge fallen weg.
+function leseSoli(liste) {
+  if (!Array.isArray(liste)) return [...STANDARD_SOLI];
+  return SOLO_ARTEN.filter((k) => liste.includes(k));
 }
 
 function hinzu(state, ereignis) {
@@ -279,9 +319,20 @@ function hinzu(state, ereignis) {
   };
 }
 
+// Ein neues Solo ist nur erlaubt, wenn der Spielleiter es eingeschaltet hat.
+// Ein bereits eingetragenes Solo bleibt korrigierbar, auch wenn es inzwischen ausgeschaltet ist.
+function pruefeErlaubt(state, s, bisher = null) {
+  if (s.art === 'normal') return;
+  if (bisher && bisher.art === s.art) return;
+  if (!(state.soli ?? STANDARD_SOLI).includes(s.art)) {
+    throw new RangeError(`${SPIELARTEN[s.art].name} ist in dieser Runde ausgeschaltet.`);
+  }
+}
+
 export function eintragen(state, eingabe) {
   if (beendet(state)) throw new RangeError('Das Spiel ist beendet. Du kannst nur noch korrigieren oder zurücknehmen.');
   const s = pruefeSpiel(eingabe, state.modus);
+  pruefeErlaubt(state, s);
   return hinzu(state, { typ: 'spiel', eingabe: s });
 }
 
@@ -289,6 +340,8 @@ export function korrigieren(state, id, eingabe) {
   const ziel = state.ereignisse.find((e) => e.id === id && e.typ === 'spiel');
   if (!ziel) throw new RangeError('Dieses Spiel gibt es nicht mehr.');
   const s = pruefeSpiel(eingabe, state.modus);
+  const bisher = spielListe(state).find((x) => x.id === id)?.eingabe ?? null;
+  pruefeErlaubt(state, s, bisher);
   return hinzu(state, { typ: 'korrektur', ziel: id, eingabe: s });
 }
 
@@ -402,6 +455,7 @@ export function normalisiereZustand(raw) {
     modus: raw.modus,
     spieler: raw.spieler.map((n, i) => String(n ?? '').slice(0, MAX_NAME_LAENGE) || `Spieler ${i + 1}`),
     ziel: ZIELE.includes(raw.ziel) ? raw.ziel : null, // älterer Stand ohne Ziel: ohne Ziel
+    soli: leseSoli(raw.soli), // älterer Stand ohne Soli-Liste: alle Soli an
     ereignisse,
     naechsteId: Math.max(Number(raw.naechsteId) || 1, hoechste + 1),
   };

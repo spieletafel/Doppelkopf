@@ -8,7 +8,7 @@ Diese Datei beschreibt, wie die App die Doppelkopfregeln umsetzt. Die Logik steh
 
 ## Umfang
 
-Umgesetzt ist das **Normalspiel** für 4, 5 oder 6 Spieler. Ohne Umsetzung bleiben Sonderspiele (Solo, Hochzeit, Pflichtsolo, Stille Hochzeit, TSR 4.4 und 7.2.4) und die Zeitpunkte für Ansagen und Absagen (TSR 6.2 und 6.3.4). Die Dulle kommt in den TSR nicht vor.
+Umgesetzt sind das **Normalspiel** und die **sieben Soli** (TSR 2.3.3) für 4, 5 oder 6 Spieler. Soli gibt es nicht bei „drei Re-Damen“, siehe Offene Punkte. Ohne Umsetzung bleiben die Hochzeit mit Stiller Hochzeit (TSR 4.4), die Reihenfolge der Pflichtsoli (TSR 4.2, 8.6) und die Zeitpunkte für Ansagen und Absagen (TSR 6.2 und 6.3.4). Die Dulle kommt in den TSR nicht vor.
 
 ## Ablauf eines Spiels
 
@@ -72,6 +72,24 @@ Sonderpunkte gelten nur beim Normalspiel. Sie werden zuerst gegeneinander verrec
 
 Die App rechnet je Spiel einen Wert für die Re-Partei aus. Jeder Spieler der Re-Partei bekommt diesen Wert, jeder Spieler der Kontra-Partei den negativen Wert. Aussetzende bekommen 0 (TSR 10.1.2). Die Summe aller Spielerpunkte ist damit bei jedem Spiel 0. Das ist ein eigener Test in `test/game.test.js`.
 
+## Soli (TSR 2.3, 2.4.7, 7.2.4)
+
+Beim Solo spielt ein Spieler allein gegen die drei anderen (TSR 2.4.7). Der Solospieler bildet die Re-Partei, die drei Gegner die Kontra-Partei.
+
+| Spielart | Fundstelle |
+| --- | --- |
+| Farbsolo Kreuz, Pik, Herz, Karo | TSR 2.3.3, 2.3.5 |
+| Damensolo | TSR 2.3.3, 2.3.6 |
+| Bubensolo | TSR 2.3.3, 2.3.6 |
+| Fleischloser (Asse-Solo) | TSR 2.3.3, 2.3.7 |
+
+- **Punkte:** Es zählen nur die Punkte nach TSR 7.2.2. Die Punkte des Solospielers werden verdreifacht und ihm gut- oder abgeschrieben. Jeder Gegner bekommt die einfache Punktzahl mit umgekehrtem Vorzeichen (TSR 7.2.4). Die Summe bleibt 0.
+- **Sonderpunkte:** Beim Solo gibt es keine, also auch nicht die Kreuz-Damen-Prämie (TSR 7.2.3, 7.2.4). Die App lehnt Sonderpunkte beim Solo ab.
+- **Ansagen und Absagen:** Sie gelten wie beim Normalspiel. „Re“ meint den Solospieler, „Kontra“ die drei Gegner. Eine Absage braucht die eigene Ansage vorher (TSR 6.2.2, 6.3.2).
+- **Augen:** Die Gewinnschwelle ist unverändert: die Re-Partei braucht 121 Augen, bei nur angesagter Kontra 120 (TSR 7.1.1, 7.1.2).
+- **Trumpf und Rangfolge** (TSR 2.3.4 bis 2.3.7) erfasst die App nicht. Sie braucht nur die Augen.
+- **Einschalten durch den Spielleiter:** Auf der Startseite wählt man, welche Soli erlaubt sind. Standard sind alle sieben, weil der DDV sie alle vorsieht. Ein ausgeschaltetes Solo lässt sich für neue Spiele nicht wählen. Bereits eingetragene Soli bleiben korrigierbar.
+
 ## Spielmodi
 
 | Modus | Regel | Quelle |
@@ -79,7 +97,7 @@ Die App rechnet je Spiel einen Wert für die Re-Partei aus. Jeder Spieler der Re
 | 4 Spieler | Zwei gegen zwei, alle spielen. Am Vierertisch wird im Turnier gespielt. | TSR 8.3.1 |
 | 5 Spieler | Der Geber setzt aus und bekommt weder Plus- noch Minuspunkte. Die übrigen vier spielen zwei gegen zwei. Vorschlag: der Geber wechselt reihum. | TSR 10.1.1, 10.1.2 |
 | 6 Spieler, zwei setzen aus | Je Spiel setzen zwei Spieler aus und bekommen 0. Die übrigen vier spielen zwei gegen zwei. Vorschlag: Paare wechseln, jedes Paar setzt alle drei Spiele einmal aus. | Annahme, siehe unten |
-| 6 Spieler, drei Re-Damen | Alle sechs spielen, drei Re gegen drei Kontra. Punktwertung wie oben. | Annahme, siehe unten |
+| 6 Spieler, drei Re-Damen | Alle sechs spielen, drei Re gegen drei Kontra. Punktwertung wie oben. Keine Soli. | Annahme, siehe unten |
 
 ## Ziel
 
@@ -100,6 +118,9 @@ Diese Punkte sind nicht eindeutig geregelt oder die App macht dazu eine Annahme.
 7. **Zeitpunkte und Kartenzahl:** Die Zeitpunkte für Ansagen und Absagen (TSR 6.2, 6.3.4) und die Kartenzahl (zum Beispiel 11 Karten für Re oder Kontra) erfasst die App nicht. Das Einhalten liegt bei den Mitspielenden.
 8. **Erreicht gegen Absage (7.2.2 e und f):** Die Schwellen sind 120, 90, 60 und 30 Augen, wie im Text. Die App nimmt an, dass die Punkte für den Spieler gelten, der die Schwelle erreicht, auch wenn er nicht gewinnt.
 9. **Ziel am Sechser-Tisch:** Keine Spielzahl festgelegt. Die App bietet 24 oder 30 an. Die Auswahl ist eine Annahme.
+10. **Soli am Sechser-Tisch:** Zwei setzen aus: ein Solo wird wie am Vierertisch gewertet, also 1 gegen 3 mit Faktor 3. Die zwei Aussetzenden bekommen 0. Drei Re-Damen: Soli sind ausgeschlossen, weil dazu im DDV-Text keine Regel steht.
+11. **Pflichtsolo und Lustsolo (TSR 4.2, 4.3, 8.6):** Die App unterscheidet nicht, ob ein Solo Pflicht- oder Lustsolo ist. Die Reihenfolge der Pflichtsoli und das Vorführen (TSR 4.2.3, 8.6) erfasst sie nicht. Die Punkte sind davon unabhängig.
+12. **Absagen beim Solo:** TSR 7.2.4 nennt nur die Punkte nach 7.2.2. Die App rechnet die Absagepunkte (c bis f) deshalb auch beim Solo, wie beim Normalspiel.
 
 ## Fehlermeldungen
 

@@ -17,7 +17,7 @@ Zähler für Doppelkopf mit 4 bis 6 Spielern (4, 5 oder 6). Eine Web-App, die im
 
 ## Regeln
 
-Grundlage sind die Turnier-Spielregeln des Deutschen Doppelkopf-Verbandes (TSR, Stand 21.02.2026). Umgesetzt ist das Normalspiel. Jede Regel hat eine Fundstelle in [docs/regeln.md](docs/regeln.md). Dort stehen auch die offenen Punkte, vor allem für Sechser-Tische.
+Grundlage sind die Turnier-Spielregeln des Deutschen Doppelkopf-Verbandes (TSR, Stand 21.02.2026). Umgesetzt sind das Normalspiel und die sieben Soli. Jede Regel hat eine Fundstelle in [docs/regeln.md](docs/regeln.md). Dort stehen auch die offenen Punkte, vor allem für Sechser-Tische.
 
 Kurz: Re gewinnt mit 121 Augen, Kontra mit 120 (ohne Ansage). Ansagen, Absagen und Sonderpunkte bringen Zusatzpunkte.
 
@@ -60,7 +60,7 @@ Die Tests laufen mit `node --test` ohne Abhängigkeiten. Die Browser-Prüfung li
 
 ## Bekannte Grenzen
 
-- Nur das Normalspiel. Solo, Hochzeit und Pflichtsolo fehlen.
+- Hochzeit und Stille Hochzeit fehlen. Die Reihenfolge der Pflichtsoli wird nicht erfasst. Soli gibt es nicht bei „drei Re-Damen“.
 - Sechser-Tische sind in den TSR nicht geregelt. Die Umsetzung ist eine Annahme, siehe docs/regeln.md.
 - Zeitpunkte für Ansagen und Absagen und die Kartenzahl werden nicht geprüft.
 

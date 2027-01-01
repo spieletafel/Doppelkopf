@@ -7,6 +7,9 @@ import {
   STORAGE_KEY,
   AUGEN_GESAMT,
   MAX_NAME_LAENGE,
+  SPIELARTEN,
+  SOLO_ARTEN,
+  STANDARD_SOLI,
   neuesSpiel,
   eintragen,
   korrigieren,
@@ -70,7 +73,7 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 // ---------- Zustand ----------
 let zustand = null;
-const setup = { anzahl: 4, variante: 'sechsAussetzen', ziel: '', namen: Array(MAX_PLAYERS).fill('') };
+const setup = { anzahl: 4, variante: 'sechsAussetzen', ziel: '', namen: Array(MAX_PLAYERS).fill(''), soli: [...STANDARD_SOLI] };
 let einstellungen = { sperre: false };
 let formEdit = null; // { modus, id|null, vorgabe }
 
@@ -190,6 +193,14 @@ function renderSetup() {
   );
   $('ziel-hint').textContent =
     'Eine Turnierrunde hat am Vierertisch 24 Spiele, am Fünfer-Tisch 30 (DDV-Turnierregeln 8.5.1 und 10.1.5). Für sechs Spieler ist keine Zahl festgelegt.';
+  const sreDamen = setup.anzahl === 6 && setup.variante === 'sechsReDamen';
+  setHtml(
+    $('solo-options'),
+    html`${SOLO_ARTEN.map((k) => html`<label><input type="checkbox" name="solo" value="${k}" ${setup.soli.includes(k) ? roh('checked') : ''} ${sreDamen ? roh('disabled') : ''}><span>${SPIELARTEN[k].name}</span></label>`)}`,
+  );
+  $('solo-hint').textContent = sreDamen
+    ? 'In dieser Variante gibt es keine Soli. Dafür fehlt die Regel im DDV-Text, siehe docs/regeln.md.'
+    : 'Standard sind alle sieben Soli der Turnierregeln (TSR 2.3.3). Abgewählte Soli lassen sich beim Eintragen nicht wählen. Ohne Auswahl gibt es nur Normalspiele.';
   $('player-count').textContent = `${setup.anzahl} Spieler`;
   const n = MODI[m].spieler;
   setHtml(
@@ -221,7 +232,7 @@ function startSpiel() {
   const namen = setup.namen.slice(0, n);
   const ziel = setup.ziel === '' ? null : Number(setup.ziel);
   try {
-    zustand = neuesSpiel({ modus: modusSetup(), spieler: namen, ziel });
+    zustand = neuesSpiel({ modus: modusSetup(), spieler: namen, ziel, soli: setup.soli });
   } catch (e) {
     toast(e.message);
     return;
@@ -242,9 +253,10 @@ function snapshots(spiele, n) {
   });
 }
 
-function postenZeile(p) {
+function postenZeile(p, solo = false) {
   const wert = p.wert > 0 ? `+${p.wert}` : `${p.wert}`;
-  const label = p.seite === 'sonder' ? `Sonderpunkte ${PARTEI[p.partei]}` : PARTEI[p.seite];
+  const seite = solo ? (p.seite === 're' ? 'Solospieler' : 'Gegner') : PARTEI[p.seite];
+  const label = p.seite === 'sonder' ? `Sonderpunkte ${PARTEI[p.partei]}` : seite;
   return html`<li>${label}: ${p.text} <span class="posten-zahl">${wert.replace('-', '\u2212')}</span></li>`;
 }
 
@@ -294,12 +306,16 @@ function renderGame() {
     $('history'),
     html`${liste.map(({ sp, nach }) => {
       const e = sp.ergebnis;
-      const sieger = e.sieger ? `${PARTEI[e.sieger]} gewinnt.` : 'Niemand gewinnt.';
+      const sieger = !e.sieger
+        ? 'Niemand gewinnt.'
+        : e.solo
+          ? (e.sieger === 're' ? 'Der Solospieler gewinnt.' : 'Die drei Gegner gewinnen.')
+          : `${PARTEI[e.sieger]} gewinnt.`;
       const namen = zustand.spieler;
       const aussetzt = e.aussetzer.map((i) => namen[i]).join(', ');
       const zwischen = namen.map((nm, i) => `${nm} ${vorzeichen(nach[i])}`).join(' · ');
-      const post = e.posten.map(postenZeile);
-      return html`<li class="step"><div class="step-head"><span class="step-title">Spiel ${sp.nr}${sp.korrigiert ? ' · korrigiert' : ''}</span><div class="step-actions"><button type="button" class="ghost chip" data-aktion="korrigieren" data-id="${sp.id}" aria-label="Spiel ${sp.nr} korrigieren">Korrigieren</button><button type="button" class="ghost chip" data-aktion="loeschen" data-id="${sp.id}" aria-label="Spiel ${sp.nr} löschen"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg> Löschen</button></div></div><p class="small">Augen Re ${e.augen.re}, Kontra ${e.augen.kontra}. ${sieger}</p>${aussetzt ? html`<p class="small muted">Setzt aus: ${aussetzt}</p>` : ''}<ol>${post}</ol><p class="zwischen">Punkte Re-Partei ${vorzeichen(e.vRe)}. Zwischenstand: ${zwischen}</p></li>`;
+      const post = e.posten.map((p) => postenZeile(p, e.solo));
+      return html`<li class="step"><div class="step-head"><span class="step-title">Spiel ${sp.nr}${e.solo ? ` · ${SPIELARTEN[e.art].name}` : ''}${sp.korrigiert ? ' · korrigiert' : ''}</span><div class="step-actions"><button type="button" class="ghost chip" data-aktion="korrigieren" data-id="${sp.id}" aria-label="Spiel ${sp.nr} korrigieren">Korrigieren</button><button type="button" class="ghost chip" data-aktion="loeschen" data-id="${sp.id}" aria-label="Spiel ${sp.nr} löschen"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg> Löschen</button></div></div><p class="small">Augen ${e.solo ? 'Solospieler' : 'Re'} ${e.augen.re}, ${e.solo ? 'Gegner' : 'Kontra'} ${e.augen.kontra}. ${sieger}</p>${aussetzt ? html`<p class="small muted">Setzt aus: ${aussetzt}</p>` : ''}${e.solo ? html`<p class="small muted">Solo: ${namen[e.re[0]]} allein gegen die drei anderen. Der Solospieler zählt dreifach (TSR 7.2.4).</p>` : ''}<ol>${post}</ol><p class="zwischen">${e.solo ? `Punkte Solospieler ${vorzeichen(e.delta[e.re[0]])}.` : `Punkte Re-Partei ${vorzeichen(e.vRe)}.`} Zwischenstand: ${zwischen}</p></li>`;
     })}`,
   );
   if (n === 0) setHtml($('history'), html`<li class="muted">Noch keine Rechenschritte.</li>`);
@@ -314,9 +330,19 @@ function feldStepper(id, label, min, max, wert) {
   return html`<div class="feld"><label for="${id}">${label}</label><div class="stepper"><button type="button" data-step="-1" aria-label="Weniger: ${label}"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><input id="${id}" type="number" inputmode="numeric" min="${min}" max="${max}" step="1" value="${wert}"><button type="button" data-step="1" aria-label="Mehr: ${label}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div></div>`;
 }
 
-function baueFormular(modus, vorgabe, namen, rundenNr) {
+// Spielart-Auswahl. Nur in Modi mit Soli. Ein Solo, das inzwischen ausgeschaltet ist, bleibt sichtbar,
+// wenn es gerade korrigiert wird.
+function artFeld(m, soli, aktuell) {
+  if (!m.solo) return '';
+  const optionen = ['normal', ...SOLO_ARTEN.filter((k) => soli.includes(k) || k === aktuell)];
+  if (optionen.length === 1) return '';
+  return html`<fieldset class="feld" data-feld="art"><legend>Spielart</legend><div class="segments">${optionen.map((k) => html`<input type="radio" name="art" id="art-${k}" value="${k}" ${aktuell === k ? roh('checked') : ''}><label for="art-${k}">${SPIELARTEN[k].name}</label>`)}</div></fieldset>`;
+}
+
+function baueFormular(modus, vorgabe, namen, rundenNr, soli = STANDARD_SOLI) {
   const m = MODI[modus];
   const v = vorgabe ?? {
+    art: 'normal',
     aussetzer: vorschlagAussetzer(modus, rundenNr),
     re: [],
     augenRe: '',
@@ -327,8 +353,9 @@ function baueFormular(modus, vorgabe, namen, rundenNr) {
     karlchen: null,
   };
   const felder = html`
+    ${artFeld(m, soli, v.art)}
     ${m.aussetzen > 0 ? html`<fieldset class="feld" data-feld="spieler"><legend>Setzt aus (genau ${m.aussetzen})</legend><div class="checks">${namen.map((nm, i) => html`<label><input type="checkbox" name="aussetzer" value="${i}" ${v.aussetzer.includes(i) ? roh('checked') : ''}><span>${nm}</span></label>`)}</div></fieldset>` : ''}
-    <fieldset class="feld" data-feld="spieler"><legend>Re-Partei (genau ${m.re} Spieler)</legend><div class="checks">${namen.map((nm, i) => html`<label><input type="checkbox" name="re" value="${i}" ${v.re.includes(i) ? roh('checked') : ''}><span>${nm}</span></label>`)}</div><p class="hint small muted">Die übrigen Mitspielenden bilden die Kontra-Partei.</p></fieldset>
+    <fieldset class="feld" data-feld="spieler"><legend id="re-legend">Re-Partei (genau ${m.re} Spieler)</legend><div class="checks">${namen.map((nm, i) => html`<label><input type="checkbox" name="re" value="${i}" ${v.re.includes(i) ? roh('checked') : ''}><span>${nm}</span></label>`)}</div><p id="re-hint" class="hint small muted">Die übrigen Mitspielenden bilden die Kontra-Partei.</p></fieldset>
     ${feldAugen(v.augenRe)}
     <fieldset class="feld" data-feld="ansagen"><legend>Ansagen</legend><div class="checks"><label><input type="checkbox" name="ansage-re" ${v.ansagen.re ? roh('checked') : ''}><span>Re angesagt</span></label><label><input type="checkbox" name="ansage-kontra" ${v.ansagen.kontra ? roh('checked') : ''}><span>Kontra angesagt</span></label></div></fieldset>
     <fieldset class="feld" data-feld="absagen"><legend>Absagen</legend>
@@ -341,7 +368,7 @@ function baueFormular(modus, vorgabe, namen, rundenNr) {
       <input type="radio" name="stichlos" id="stich-re" value="re" ${v.stichlos === 're' ? roh('checked') : ''}><label for="stich-re">Re ohne Stich</label>
       <input type="radio" name="stichlos" id="stich-kontra" value="kontra" ${v.stichlos === 'kontra' ? roh('checked') : ''}><label for="stich-kontra">Kontra ohne Stich</label>
     </div></fieldset>
-    <fieldset class="feld" data-feld="sonder"><legend>Sonderpunkte</legend>
+    <fieldset class="feld" data-feld="sonderpunkte" id="sonder-punkte"><legend>Sonderpunkte</legend>
       ${feldStepper('f-dk-re', 'Doppelkopf der Re-Partei (Stich mit 40 oder mehr Augen)', 0, 12, v.sonder.re.doppelkopf)}
       ${feldStepper('f-fuchs-re', 'Füchse gefangen, Re-Partei (Karo-Ass der Gegenpartei)', 0, 2, v.sonder.re.fuchs)}
       ${feldStepper('f-dk-kontra', 'Doppelkopf der Kontra-Partei (Stich mit 40 oder mehr Augen)', 0, 12, v.sonder.kontra.doppelkopf)}
@@ -365,7 +392,7 @@ function oeffneDialog({ id = null, vorgabe = null, titel = 'Spiel eintragen' } =
   $('spiel-dialog-title').textContent = titel;
   const namen = zustand.spieler;
   const vorg = vorgabe ? vorgabeAusEingabe(vorgabe) : null;
-  setHtml($('spiel-felder'), baueFormular(modus, vorg, namen, rundenNr));
+  setHtml($('spiel-felder'), baueFormular(modus, vorg, namen, rundenNr, zustand.soli));
   $('btn-speichern').textContent = id ? 'Korrektur speichern' : 'Eintragen';
   aktualisiereSperren();
   aktualisiereVorschau();
@@ -377,6 +404,7 @@ function oeffneDialog({ id = null, vorgabe = null, titel = 'Spiel eintragen' } =
 // Eingabe aus dem Spiel in die Form-Vorgabe umwandeln (für Korrekturen)
 function vorgabeAusEingabe(e) {
   return {
+    art: e.art,
     aussetzer: e.aussetzer,
     re: e.re,
     augenRe: e.augenRe,
@@ -397,7 +425,11 @@ function leseFormular() {
     return Number(el.value);
   };
   const augen = zahl('#f-augen');
+  const art = f.querySelector('input[name="art"]:checked')?.value || 'normal';
+  const solo = art !== 'normal';
+  const ohneSonder = { doppelkopf: 0, fuchs: 0 };
   return {
+    art,
     aussetzer: q('input[name="aussetzer"]:checked').map((i) => Number(i.value)),
     re: q('input[name="re"]:checked').map((i) => Number(i.value)),
     augenRe: augen,
@@ -410,11 +442,13 @@ function leseFormular() {
       kontra: f.querySelector('#f-absage-kontra')?.value || null,
     },
     stichlos: f.querySelector('input[name="stichlos"]:checked')?.value || null,
-    sonder: {
-      re: { doppelkopf: zahl('#f-dk-re') ?? 0, fuchs: zahl('#f-fuchs-re') ?? 0 },
-      kontra: { doppelkopf: zahl('#f-dk-kontra') ?? 0, fuchs: zahl('#f-fuchs-kontra') ?? 0 },
-    },
-    karlchen: f.querySelector('#f-karlchen')?.value || null,
+    sonder: solo
+      ? { re: { ...ohneSonder }, kontra: { ...ohneSonder } }
+      : {
+        re: { doppelkopf: zahl('#f-dk-re') ?? 0, fuchs: zahl('#f-fuchs-re') ?? 0 },
+        kontra: { doppelkopf: zahl('#f-dk-kontra') ?? 0, fuchs: zahl('#f-fuchs-kontra') ?? 0 },
+      },
+    karlchen: solo ? null : f.querySelector('#f-karlchen')?.value || null,
   };
 }
 
@@ -431,6 +465,19 @@ function aktualisiereSperren() {
   }
   const aussetzer = [...f.querySelectorAll('input[name="aussetzer"]')];
   const re = [...f.querySelectorAll('input[name="re"]')];
+  const solo = (f.querySelector('input[name="art"]:checked')?.value || 'normal') !== 'normal';
+  const m = MODI[zustand.modus];
+  f.querySelector('#re-legend').textContent = solo ? 'Solospieler (genau 1 Spieler)' : `Re-Partei (genau ${m.re} Spieler)`;
+  f.querySelector('#re-hint').textContent = solo
+    ? 'Der Solospieler spielt allein gegen die drei anderen.'
+    : 'Die übrigen Mitspielenden bilden die Kontra-Partei.';
+  f.querySelector('label[for="f-augen"]').textContent = solo ? 'Augen des Solospielers' : 'Augen der Re-Partei';
+  // Beim Solo heißt „Re“ der Solospieler, „Kontra“ die drei Gegner (TSR 2.4.7, 6.2.2)
+  f.querySelector('input[name="ansage-re"]').parentElement.querySelector('span').textContent = solo ? 'Solospieler hat „Re“ angesagt' : 'Re angesagt';
+  f.querySelector('input[name="ansage-kontra"]').parentElement.querySelector('span').textContent = solo ? 'Gegner haben „Kontra“ angesagt' : 'Kontra angesagt';
+  f.querySelector('label[for="f-absage-re"]').textContent = solo ? 'Absage des Solospielers' : 'Absage der Re-Partei';
+  f.querySelector('label[for="f-absage-kontra"]').textContent = solo ? 'Absage der Gegner' : 'Absage der Kontra-Partei';
+  f.querySelector('#sonder-punkte').hidden = solo;
   for (const cb of re) {
     const gesetzt = aussetzer.some((a) => a.checked && a.value === cb.value);
     cb.disabled = gesetzt;
@@ -446,7 +493,8 @@ function aktualisiereSperren() {
 function fehlerKategorie(msg) {
   if (/Augen/.test(msg)) return 'augen';
   if (/Absage|Ansage/.test(msg)) return 'absagen';
-  if (/Sonder|Doppelkopf|Füchse|Stich|Karlchen/.test(msg)) return 'sonder';
+  if (/Sonder|Doppelkopf|Füchse|Karlchen/.test(msg)) return 'sonderpunkte';
+  if (/Stich/.test(msg)) return 'sonder';
   return 'spieler';
 }
 
@@ -485,16 +533,22 @@ function aktualisiereVorschau() {
   speichern.disabled = false;
   vorschau.hidden = false;
   const namen = zustand.spieler;
+  const solo = ergebnis.solo;
   const ohneSieger = ergebnis.sieger === null;
   const sieg = ohneSieger
     ? 'Niemand gewinnt. Nur Punkte fürs Erreichen und Sonderpunkte zählen (DDV 7.1.3).'
-    : `${PARTEI[ergebnis.sieger]} gewinnt.`;
+    : solo
+      ? (ergebnis.sieger === 're' ? 'Der Solospieler gewinnt.' : 'Die drei Gegner gewinnen.')
+      : `${PARTEI[ergebnis.sieger]} gewinnt.`;
   const re = ergebnis.re.map((i) => namen[i]).join(', ');
   const kontra = namen.filter((_, i) => !ergebnis.re.includes(i) && !ergebnis.aussetzer.includes(i)).join(', ');
   const aussetzt = ergebnis.aussetzer.map((i) => namen[i]).join(', ');
+  const punkte = solo
+    ? `Punkte Solospieler ${vorzeichen(ergebnis.delta[ergebnis.re[0]])}, jeder Gegner ${vorzeichen(-ergebnis.vRe)}, Aussetzende 0 (TSR 7.2.4).`
+    : `Punkte je Spieler der Re-Partei ${vorzeichen(ergebnis.vRe)}, der Kontra-Partei ${vorzeichen(-ergebnis.vRe)}, Aussetzende 0.`;
   setHtml(
     vorschau,
-    html`<p class="sieg">${sieg}</p><p class="small">Augen Re ${ergebnis.augen.re}, Kontra ${ergebnis.augen.kontra}</p><p class="small">Re: ${re}<br>Kontra: ${kontra}${aussetzt ? html`<br>Setzt aus: ${aussetzt}` : ''}</p><p class="small">Punkte je Spieler der Re-Partei ${vorzeichen(ergebnis.vRe)}, der Kontra-Partei ${vorzeichen(-ergebnis.vRe)}, Aussetzende 0.</p><ul>${ergebnis.posten.map(postenZeile)}</ul>`,
+    html`<p class="sieg">${sieg}</p><p class="small">Spielart: ${SPIELARTEN[ergebnis.art].name}</p><p class="small">Augen ${solo ? 'Solospieler' : 'Re'} ${ergebnis.augen.re}, ${solo ? 'Gegner' : 'Kontra'} ${ergebnis.augen.kontra}</p><p class="small">${solo ? 'Solospieler' : 'Re'}: ${re}<br>${solo ? 'Gegner' : 'Kontra'}: ${kontra}${aussetzt ? html`<br>Setzt aus: ${aussetzt}` : ''}</p><p class="small">${punkte}</p><ul>${ergebnis.posten.map((p) => postenZeile(p, solo))}</ul>`,
   );
 }
 
@@ -569,6 +623,7 @@ function vorlageAusSpiel(z) {
   setup.variante = z.modus === 'sechsReDamen' ? 'sechsReDamen' : 'sechsAussetzen';
   setup.ziel = z.ziel === null ? '' : String(z.ziel);
   setup.namen = [...z.spieler, ...Array(MAX_PLAYERS).fill('')].slice(0, MAX_PLAYERS);
+  setup.soli = [...(z.soli ?? STANDARD_SOLI)];
 }
 
 async function neuesSpielKlick() {
@@ -591,7 +646,7 @@ async function loeschenKlick(id) {
 }
 
 function rueckspiel() {
-  zustand = neuesSpiel({ modus: zustand.modus, spieler: zustand.spieler, ziel: zustand.ziel });
+  zustand = neuesSpiel({ modus: zustand.modus, spieler: zustand.spieler, ziel: zustand.ziel, soli: zustand.soli });
   speichern();
   renderGame();
   zeige('game');
@@ -672,6 +727,12 @@ function verbinde() {
     const i = Number(e.target.dataset.name);
     if (!Number.isNaN(i)) setup.namen[i] = e.target.value;
   });
+  $('solo-options').addEventListener('change', (e) => {
+    if (e.target.name === 'solo') {
+      const an = new Set([...$('solo-options').querySelectorAll('input:checked')].map((i) => i.value));
+      setup.soli = SOLO_ARTEN.filter((k) => an.has(k));
+    }
+  });
   $('keep-awake').addEventListener('change', (e) => sperreUmschalten(e.target.checked));
   $('btn-info').addEventListener('click', () => $('info-dialog').showModal());
   $('info-schliessen').addEventListener('click', () => $('info-dialog').close());
@@ -714,7 +775,17 @@ function verbinde() {
     aktualisiereSperren();
     aktualisiereVorschau();
   });
-  form.addEventListener('change', () => {
+  form.addEventListener('change', (e) => {
+    // Beim Solo gibt es nur einen Solospieler. Die zuletzt angeklickte Person gewinnt.
+    // Wechselt man auf ein Solo, bleibt die erste gewählte Person übrig.
+    const solo = (form.querySelector('input[name="art"]:checked')?.value || 'normal') !== 'normal';
+    if (solo && (e.target.name === 're' && e.target.checked || e.target.name === 'art')) {
+      const gewaehlt = [...form.querySelectorAll('input[name="re"]:checked')];
+      const behalten = e.target.name === 're' ? e.target : gewaehlt[0];
+      gewaehlt.forEach((cb) => {
+        if (cb !== behalten) cb.checked = false;
+      });
+    }
     aktualisiereSperren();
     aktualisiereVorschau();
   });
