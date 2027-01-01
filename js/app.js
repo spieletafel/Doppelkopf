@@ -370,6 +370,8 @@ function oeffneDialog({ id = null, vorgabe = null, titel = 'Spiel eintragen' } =
   aktualisiereSperren();
   aktualisiereVorschau();
   $('spiel-dialog').showModal();
+  // Fokus ins erste Feld, damit Tastatur und Screenreader direkt dort beginnen
+  $('spiel-felder').querySelector('input:not(:disabled)')?.focus();
 }
 
 // Eingabe aus dem Spiel in die Form-Vorgabe umwandeln (für Korrekturen)
