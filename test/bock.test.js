@@ -27,18 +27,29 @@ describe('Bockrunden', () => {
     assert.equal(spielListe(s)[0].bock, 1);
   });
 
-  test('Bock nach Spiel 1 (Geber Platz 0): Spiele 2 bis 4 doppelt, Spiel 5 des Gebers nicht mehr', () => {
+  test('Bock nach Spiel 1 bei vier Spielern: Spiele 2 bis 5 doppelt, Spiel 6 nicht mehr', () => {
     let s = neu();
     s = eintragen(s, eingabe(121));
     s = bockStarten(s);
-    assert.deepEqual(bockInfo(s), { ausloeserNr: 1, gebenBis: 0 });
-    for (const nr of [2, 3, 4]) {
+    assert.deepEqual(bockInfo(s), { ausloeserNr: 1, bisNr: 5 });
+    for (const nr of [2, 3, 4, 5]) {
       s = eintragen(s, eingabe(121));
       assert.equal(spielListe(s).at(-1).bock, BOCK_FAKTOR, `Spiel ${nr}`);
     }
-    assert.equal(bockInfo(s), null, 'Spiel 5 ist nicht mehr in der Bockrunde');
+    assert.equal(bockInfo(s), null, 'Spiel 6 ist nicht mehr in der Bockrunde');
     s = eintragen(s, eingabe(121));
-    assert.equal(spielListe(s).at(-1).bock, 1, 'Spiel 5 zählt einfach');
+    assert.equal(spielListe(s).at(-1).bock, 1, 'Spiel 6 zählt einfach');
+  });
+
+  test('Dauer richtet sich nach der Spielerzahl: bei fünf Spielern fünf Spiele', () => {
+    const fuenf = ['A', 'B', 'C', 'D', 'E'];
+    let s = neuesSpiel({ modus: 'fuenf', spieler: fuenf, ziel: null });
+    s = eintragen(s, { ...eingabe(121), aussetzer: [0], re: [1, 2] });
+    s = bockStarten(s);
+    assert.equal(bockInfo(s).bisNr, 6);
+    for (let i = 0; i < 5; i++) s = eintragen(s, { ...eingabe(121), aussetzer: [0], re: [1, 2] });
+    assert.equal(spielListe(s).filter((x) => x.bock === 2).length, 5);
+    assert.equal(bockInfo(s), null);
   });
 
   test('Bockspiel verdoppelt alle Punkte, auch Sonderpunkte', () => {
@@ -84,7 +95,7 @@ describe('Bockrunden', () => {
     s = bockStarten(s);
     for (let i = 0; i < 4; i++) s = eintragen(s, eingabe(121));
     s = bockStarten(s);
-    assert.deepEqual(bockInfo(s), { ausloeserNr: 5, gebenBis: 0 });
+    assert.deepEqual(bockInfo(s), { ausloeserNr: 5, bisNr: 9 });
   });
 
   test('Löschen des Auslösers beendet die Bockrunde', () => {

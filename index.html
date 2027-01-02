@@ -99,7 +99,7 @@
               <input type="checkbox" id="bock-an" name="bock">
               <label for="bock-an">Bockrunden anbieten</label>
             </div>
-            <p class="hint small muted">Nach einem Spiel wird eine Bockrunde angeboten. Ab dem nächsten Spiel zählen alle Punkte doppelt, bis der Geber des Auslöser-Spiels wieder gibt. Hausregel, nicht in den Turnierregeln.</p>
+            <p class="hint small muted">Der Knopf „Bockrunde starten“ erscheint unter „Spiel eintragen“. Ab dem nächsten Spiel zählen alle Punkte doppelt, bis jeder Mitspieler einmal gegeben hat. Hausregel, nicht in den Turnierregeln.</p>
           </fieldset>
           <p class="small muted">Grundlage: <a href="docs/regeln.md">Regeln und offene Punkte</a>.</p>
         </div>
@@ -167,6 +167,7 @@
             <button type="button" class="primary big" id="btn-eintragen">
               Spiel eintragen <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>
             </button>
+            <button type="button" class="ghost" id="btn-bock" hidden>Bockrunde starten</button>
             <p id="eintragen-hint" class="hint small muted"></p>
             <button type="button" class="ghost" id="btn-endstand" hidden>Endstand anzeigen</button>
           </section>

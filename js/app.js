@@ -27,9 +27,7 @@ import {
   spielListe,
   bockInfo,
   bockFaktorNaechstes,
-  bockVorschlag,
   bockStarten,
-  geberVon,
   BOCK_FAKTOR,
 } from './game.js';
 import { sperreUnterstuetzt, sperreSetzen, sperreAktiv } from './keep-awake.js';
@@ -298,7 +296,8 @@ function renderGame() {
   $('sperre-pill').hidden = !sperreAktiv();
   const bi = bockInfo(zustand);
   $('bock-pill').hidden = !bi || ende;
-  if (bi) $('bock-pill').textContent = `Bockrunde: doppelte Punkte bis ${zustand.spieler[bi.gebenBis]} wieder gibt`;
+  $('btn-bock').hidden = !zustand.bockrunden || ende || bi !== null || n === 0;
+  if (bi) $('bock-pill').textContent = `Bockrunde: doppelte Punkte bis einschließlich Spiel ${bi.bisNr}`;
 
   setHtml(
     $('standings'),
@@ -374,8 +373,8 @@ const ABSAGE_KNOEPFE = [
 
 // Zahl als Knopfreihe, z. B. Doppelköpfe 0 bis 4 oder Füchse 0 bis 2. Kein Eingabefeld.
 // Die Kurzform (40+, ◇A) steht vorn. Ein Knopf ist immer gewählt, die 0 setzt zurück.
-function zahlKnoepfe(name, kurz, lang, wert, max) {
-  return html`<div class="zaehler" role="group" aria-label="${lang}"><span class="zaehler-name" aria-hidden="true">${kurz}</span>${Array.from({ length: max + 1 }, (_, n) => html`<input type="radio" name="${name}" id="${name}-${n}" value="${n}" ${n === wert ? roh('checked') : ''}><label for="${name}-${n}" title="${lang}: ${n}"><span class="sr-only">${lang}: </span>${n}</label>`)}</div>`;
+function zahlKnoepfe(name, kurz, lang, wert, max, zusatz = '') {
+  return html`<div class="zaehler" role="group" aria-label="${lang}"><span class="zaehler-name" aria-hidden="true">${kurz}</span>${Array.from({ length: max + 1 }, (_, n) => html`<input type="radio" name="${name}" id="${name}-${n}" value="${n}" ${n === wert ? roh('checked') : ''}><label for="${name}-${n}" title="${lang}: ${n}"><span class="sr-only">${lang}: </span>${n}</label>`)}${zusatz}</div>`;
 }
 
 // Eine Partei in einer Spalte. Kopf: Name und Ansage. Darunter die Absage-Knöpfe ohne eigene Beschriftung,
@@ -390,8 +389,7 @@ function spalte(p, titel, v, modus) {
     <div class="segments kompakt" role="group" aria-label="Absage ${titel}">${ABSAGE_KNOEPFE.map(([wert, kurz, lang]) => html`<input type="checkbox" id="absage-${p}-${wert}" name="absage-${p}" value="${wert}" ${absage === wert ? roh('checked') : ''} ${ansage ? '' : roh('disabled')}><label for="absage-${p}-${wert}" title="${lang}"><span aria-hidden="true">${kurz}</span><span class="sr-only">${lang}</span></label>`)}</div>
     <div class="sonder-teil">
       ${zahlKnoepfe(`dk-${p}`, '40+', `Doppelkopf ${titel}`, sonder.doppelkopf, m.maxDoppelkopf)}
-      ${zahlKnoepfe(`fuchs-${p}`, '◇A', `Fuchs gefangen ${titel}`, sonder.fuchs, m.maxFuchs)}
-      <div class="segments kompakt"><input type="checkbox" id="karlchen-${p}" name="karlchen" value="${p}" ${v.karlchen === p ? roh('checked') : ''}><label for="karlchen-${p}">Karlchen</label></div>
+      ${zahlKnoepfe(`fuchs-${p}`, '◇A', `Fuchs gefangen ${titel}`, sonder.fuchs, m.maxFuchs, html`<input type="checkbox" id="karlchen-${p}" name="karlchen" value="${p}" ${v.karlchen === p ? roh('checked') : ''}><label for="karlchen-${p}" title="Karlchen ${titel}"><span class="sr-only">Karlchen ${titel}</span><span aria-hidden="true">♧B</span></label>`)}
     </div>
   </div>`;
 }
@@ -606,7 +604,6 @@ function eintragenAusFormular(ev) {
   ev.preventDefault();
   if (!zustand) return;
   const eingabe = leseFormular();
-  let neuEingetragen = false;
   try {
     if (formEdit?.id) {
       zustand = korrigieren(zustand, formEdit.id, eingabe);
@@ -614,7 +611,6 @@ function eintragenAusFormular(ev) {
     } else {
       zustand = eintragen(zustand, eingabe);
       toast('Spiel eingetragen');
-      neuEingetragen = true;
     }
   } catch (e) {
     $('fehler').textContent = `Eintragen nicht möglich: ${e.message}`;
@@ -624,31 +620,22 @@ function eintragenAusFormular(ev) {
   speichern();
   $('spiel-dialog').close();
   renderGame();
-  if (neuEingetragen) bockAnbieten();
 }
 
-// Nach jedem neuen Spiel: Bockrunde anbieten, wenn der Spielleiter sie eingeschaltet hat.
-// Ab dem nächsten Spiel zählen alle Punkte doppelt, bis der Geber des letzten Spiels wieder gibt.
-async function bockAnbieten() {
-  if (!zustand || !zustand.bockrunden || beendet(zustand) || bockInfo(zustand)) return;
-  const letzt = spielListe(zustand).at(-1);
-  if (!letzt) return;
-  const gibt = zustand.spieler[geberVon(zustand.modus, letzt.nr)];
-  const passt = bockVorschlag(letzt.eingabe, zustand.modus);
-  const hinweis = passt
-    ? 'Üblich nach einem Nullspiel oder verlorenen Solo. Das trifft auf dieses Spiel zu.'
-    : 'Üblich nach einem Nullspiel oder verlorenen Solo.';
-  const text = `Ab dem nächsten Spiel zählen alle Punkte doppelt, bis ${gibt} wieder gibt. ${hinweis}`;
-  if (!(await fragen({ titel: 'Bockrunde starten?', text, ok: 'Bockrunde starten' }))) return;
+// Manuell über den Knopf unter „Spiel eintragen“. Ab dem nächsten Spiel zählen alle Punkte doppelt,
+// bis jeder Mitspieler einmal gegeben hat. Rückgängig über „Letzte Aktion“.
+function bockStartenKlick() {
+  if (!zustand) return;
   try {
     zustand = bockStarten(zustand);
   } catch (e) {
     toast(e.message);
     return;
   }
+  const bi = bockInfo(zustand);
   speichern();
   renderGame();
-  toast('Bockrunde gestartet');
+  toast(`Bockrunde gestartet, bis einschließlich Spiel ${bi.bisNr}`);
 }
 
 // ---------- Endstand ----------
@@ -833,6 +820,7 @@ function verbinde() {
   $('btn-beenden').addEventListener('click', beendenKlick);
   $('btn-new').addEventListener('click', neuesSpielKlick);
   $('btn-eintragen').addEventListener('click', () => oeffneDialog());
+  $('btn-bock').addEventListener('click', bockStartenKlick);
   $('btn-endstand').addEventListener('click', () => {
     renderEnde();
     zeige('ende');

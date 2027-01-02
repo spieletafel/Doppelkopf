@@ -316,9 +316,9 @@ export function geberVon(modus, nr) {
   return (nr - 1) % MODI[modus].spieler;
 }
 
-// Bockrunde: Ab dem Spiel nach dem Auslöser zählen alle Punkte doppelt, bis der Auslöser-Geber
-// wieder gibt. Dieses Spiel zählt nicht mehr doppelt. Eine laufende Bockrunde wird nicht verschachtelt.
-// Liefert für das nächste Spiel die Daten der aktiven Bockrunde oder null.
+// Bockrunde: Ab dem Spiel nach dem Auslöser zählen alle Punkte doppelt, bis jeder Mitspieler einmal
+// gegeben hat. Das sind so viele Spiele wie Spieler, und das letzte davon zählt noch doppelt.
+// Eine laufende Bockrunde wird nicht verschachtelt. Liefert für das nächste Spiel die Daten oder null.
 export function bockInfo(state) {
   const liste = spielListe(state);
   const nr = liste.length + 1;
@@ -326,8 +326,8 @@ export function bockInfo(state) {
   for (const e of state.ereignisse) {
     if (e.typ !== 'bock') continue;
     const a = liste.find((x) => x.id === e.ausloeser);
-    if (a && nr > a.nr && nr < a.nr + n) {
-      return { ausloeserNr: a.nr, gebenBis: geberVon(state.modus, a.nr) };
+    if (a && nr > a.nr && nr <= a.nr + n) {
+      return { ausloeserNr: a.nr, bisNr: a.nr + n };
     }
   }
   return null;
