@@ -30,6 +30,17 @@ import { sperreUnterstuetzt, sperreSetzen, sperreAktiv } from './keep-awake.js';
 const EINSTELLUNGEN_KEY = 'doppelkopf-zaehler:einstellungen';
 const PARTEI = { re: 'Re', kontra: 'Kontra' };
 const SCREENS = ['setup', 'game', 'ende'];
+// Soli in einer Zeile: erst die vier Farben (wie ♡♤♧◇), dann Dame, Bube und Fleischlos (Asse)
+const SOLO_REIHE = ['farbe-herz', 'farbe-pik', 'farbe-kreuz', 'farbe-karo', 'dame', 'bube', 'fleischlos'];
+const SOLO_SYMBOL = {
+  'farbe-herz': '♡',
+  'farbe-pik': '♤',
+  'farbe-kreuz': '♧',
+  'farbe-karo': '◇',
+  dame: 'D',
+  bube: 'B',
+  fleischlos: 'A',
+};
 
 // ---------- Escape und Hilfen ----------
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -195,7 +206,7 @@ function renderSetup() {
   const sreDamen = setup.anzahl === 6 && setup.variante === 'sechsReDamen';
   setHtml(
     $('solo-options'),
-    html`${SOLO_ARTEN.map((k) => html`<label><input type="checkbox" name="solo" value="${k}" ${setup.soli.includes(k) ? roh('checked') : ''} ${sreDamen ? roh('disabled') : ''}><span>${SPIELARTEN[k].name}</span></label>`)}`,
+    html`${SOLO_REIHE.map((k) => soloKnopf('solo', k, setup.soli.includes(k), sreDamen))}`,
   );
   $('solo-hint').textContent = sreDamen
     ? 'In dieser Variante gibt es keine Soli. Dafür fehlt die Regel im DDV-Text, siehe docs/regeln.md.'
@@ -325,17 +336,54 @@ function feldAugen(wert, gesamt) {
   return html`<div class="feld" data-feld="augen"><label for="f-augen">Augen der Re-Partei</label><div class="stepper"><button type="button" data-step="-1" aria-label="Ein Auge weniger"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><input id="f-augen" type="number" inputmode="numeric" min="0" max="${gesamt}" step="1" value="${wert}"><button type="button" data-step="1" aria-label="Ein Auge mehr"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div><p class="hint small muted">Kontra: <span id="kontra-augen">–</span> Augen, zusammen ${gesamt}.</p></div>`;
 }
 
-function feldStepper(id, label, min, max, wert) {
-  return html`<div class="feld"><label for="${id}">${label}</label><div class="stepper"><button type="button" data-step="-1" aria-label="Weniger: ${label}"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><input id="${id}" type="number" inputmode="numeric" min="${min}" max="${max}" step="1" value="${wert}"><button type="button" data-step="1" aria-label="Mehr: ${label}"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div></div>`;
+// Ein Solo als kompakter Knopf mit Symbol. Der ausgeschriebene Name steht im Text für Screenreader.
+// `name` ist "solo" (Checkbox, Startseite) oder "art" (Radio, Eintragen).
+function soloKnopf(name, k, gewaehlt, gesperrt = false) {
+  const id = `${name}-${k}`;
+  const typ = name === 'art' ? 'radio' : 'checkbox';
+  return html`<input type="${typ}" name="${name}" id="${id}" value="${k}" ${gewaehlt ? roh('checked') : ''} ${gesperrt ? roh('disabled') : ''}><label for="${id}" title="${SPIELARTEN[k].name}"><span aria-hidden="true">${SOLO_SYMBOL[k]}</span><span class="sr-only">${SPIELARTEN[k].name}</span></label>`;
 }
 
 // Spielart-Auswahl. Nur in Modi mit Soli. Ein Solo, das inzwischen ausgeschaltet ist, bleibt sichtbar,
 // wenn es gerade korrigiert wird.
 function artFeld(m, soli, aktuell) {
   if (!m.solo) return '';
-  const optionen = ['normal', ...SOLO_ARTEN.filter((k) => soli.includes(k) || k === aktuell)];
-  if (optionen.length === 1) return '';
-  return html`<fieldset class="feld" data-feld="art"><legend>Spielart</legend><div class="segments">${optionen.map((k) => html`<input type="radio" name="art" id="art-${k}" value="${k}" ${aktuell === k ? roh('checked') : ''}><label for="art-${k}">${SPIELARTEN[k].name}</label>`)}</div></fieldset>`;
+  const solos = SOLO_REIHE.filter((k) => soli.includes(k) || k === aktuell);
+  if (solos.length === 0) return '';
+  return html`<fieldset class="feld" data-feld="art"><legend>Spielart</legend><div class="segments"><input type="radio" name="art" id="art-normal" value="normal" ${aktuell === 'normal' ? roh('checked') : ''}><label for="art-normal">Normalspiel</label></div><div class="segments solo-row">${solos.map((k) => soloKnopf('art', k, aktuell === k))}</div></fieldset>`;
+}
+
+// Absage-Knöpfe: Wert, sichtbare Kurzform, Name für Screenreader
+const ABSAGE_KNOEPFE = [
+  ['90', '90', 'keine 90'],
+  ['60', '60', 'keine 60'],
+  ['30', '30', 'keine 30'],
+  ['schwarz', '0', 'schwarz (keine 0)'],
+];
+
+// Ein Zähler mit Kurzname, z. B. „40+“ (Doppelkopf) oder „◇A“ (Fuchs). Die Zahl steht in der Mitte.
+function zaehler(id, kurz, lang, wert, max) {
+  return html`<div class="zaehler"><span class="zaehler-name" aria-hidden="true">${kurz}</span><div class="stepper"><button type="button" data-step="-1" aria-label="${lang}: ein weniger"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><input id="${id}" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${wert}" aria-label="${lang}, Anzahl"><button type="button" data-step="1" aria-label="${lang}: ein mehr"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div></div>`;
+}
+
+// Eine Partei in einer Spalte: Ansage, Absage-Knöpfe, Sonderpunkte (Doppelkopf, Fuchs, Karlchen).
+// Beim Solo sind die Sonderpunkte ausgeblendet (in aktualisiereSperren).
+function spalte(p, titel, v) {
+  const sonder = v.sonder[p];
+  const ansage = v.ansagen[p];
+  const absage = v.absagen[p] ?? '';
+  return html`<div class="spalte" data-spalte="${p}">
+    <h3 id="titel-${p}">${titel}</h3>
+    <div class="segments kompakt"><input type="checkbox" id="ansage-${p}" name="ansage-${p}" ${ansage ? roh('checked') : ''}><label for="ansage-${p}">Angesagt</label></div>
+    <div class="absage-zeile"><span class="mini muted" id="absage-titel-${p}">Absage</span>
+      <div class="segments kompakt" role="group" aria-labelledby="absage-titel-${p}">${ABSAGE_KNOEPFE.map(([wert, kurz, lang]) => html`<input type="checkbox" id="absage-${p}-${wert}" name="absage-${p}" value="${wert}" ${absage === wert ? roh('checked') : ''} ${ansage ? '' : roh('disabled')}><label for="absage-${p}-${wert}" title="${lang}"><span aria-hidden="true">${kurz}</span><span class="sr-only">${lang}</span></label>`)}</div>
+    </div>
+    <div class="sonder-teil">
+      ${zaehler(`f-dk-${p}`, '40+', `Doppelkopf ${titel}`, sonder.doppelkopf, 12)}
+      ${zaehler(`f-fuchs-${p}`, '◇A', `Fuchs gefangen ${titel}`, sonder.fuchs, 2)}
+      <div class="segments kompakt"><input type="checkbox" id="karlchen-${p}" name="karlchen" value="${p}" ${v.karlchen === p ? roh('checked') : ''}><label for="karlchen-${p}">Karlchen</label></div>
+    </div>
+  </div>`;
 }
 
 function baueFormular(modus, vorgabe, namen, rundenNr, soli = STANDARD_SOLI) {
@@ -355,26 +403,11 @@ function baueFormular(modus, vorgabe, namen, rundenNr, soli = STANDARD_SOLI) {
     ${m.aussetzen > 0 ? html`<fieldset class="feld" data-feld="spieler"><legend>Setzt aus (genau ${m.aussetzen})</legend><div class="checks">${namen.map((nm, i) => html`<label><input type="checkbox" name="aussetzer" value="${i}" ${v.aussetzer.includes(i) ? roh('checked') : ''}><span>${nm}</span></label>`)}</div></fieldset>` : ''}
     <fieldset class="feld" data-feld="spieler"><legend id="re-legend">Re-Partei (genau ${m.re} Spieler)</legend><div class="checks">${namen.map((nm, i) => html`<label><input type="checkbox" name="re" value="${i}" ${v.re.includes(i) ? roh('checked') : ''}><span>${nm}</span></label>`)}</div><p id="re-hint" class="hint small muted">Die übrigen Mitspielenden bilden die Kontra-Partei.</p></fieldset>
     ${feldAugen(v.augenRe, m.augen)}
-    <fieldset class="feld" data-feld="ansagen"><legend>Ansagen</legend><div class="checks"><label><input type="checkbox" name="ansage-re" ${v.ansagen.re ? roh('checked') : ''}><span>Re angesagt</span></label><label><input type="checkbox" name="ansage-kontra" ${v.ansagen.kontra ? roh('checked') : ''}><span>Kontra angesagt</span></label></div></fieldset>
-    <fieldset class="feld" data-feld="absagen"><legend>Absagen</legend>
-      <div class="feld"><label for="f-absage-re">Absage der Re-Partei</label><select id="f-absage-re" ${v.ansagen.re ? '' : roh('disabled')}>${absageOptionen(v.absagen.re)}</select></div>
-      <div class="feld"><label for="f-absage-kontra">Absage der Kontra-Partei</label><select id="f-absage-kontra" ${v.ansagen.kontra ? '' : roh('disabled')}>${absageOptionen(v.absagen.kontra)}</select></div>
-      <p class="hint small muted">Eine Absage braucht die eigene Ansage vorher (DDV 6.3.2).</p>
-    </fieldset>
-    <fieldset class="feld" data-feld="sonderpunkte" id="sonder-punkte"><legend>Sonderpunkte</legend>
-      ${feldStepper('f-dk-re', 'Doppelkopf der Re-Partei (Stich mit 40 oder mehr Augen)', 0, 12, v.sonder.re.doppelkopf)}
-      ${feldStepper('f-fuchs-re', 'Füchse gefangen, Re-Partei (Karo-Ass der Gegenpartei)', 0, 2, v.sonder.re.fuchs)}
-      ${feldStepper('f-dk-kontra', 'Doppelkopf der Kontra-Partei (Stich mit 40 oder mehr Augen)', 0, 12, v.sonder.kontra.doppelkopf)}
-      ${feldStepper('f-fuchs-kontra', 'Füchse gefangen, Kontra-Partei (Karo-Ass der Gegenpartei)', 0, 2, v.sonder.kontra.fuchs)}
-      <div class="feld"><label for="f-karlchen">Karlchen: Kreuz-Bube macht den letzten Stich</label><select id="f-karlchen"><option value="">niemand</option><option value="re" ${v.karlchen === 're' ? roh('selected') : ''}>Re</option><option value="kontra" ${v.karlchen === 'kontra' ? roh('selected') : ''}>Kontra</option></select></div>
+    <fieldset class="feld" data-feld="absagen"><legend>Ansagen, Absagen und Sonderpunkte</legend>
+      <div class="duo">${spalte('re', 'Re', v)}${spalte('kontra', 'Kontra', v)}</div>
+      <p class="hint small muted">Eine Absage braucht die eigene Ansage vorher (DDV 6.3.2). Die 0 steht für schwarz, also keinen Stich. Doppelkopf ist ein Stich mit 40 oder mehr Augen. ◇A ist der Fuchs.</p>
     </fieldset>`;
   return felder;
-}
-
-function absageOptionen(wert) {
-  const w = String(wert ?? '');
-  const opt = (value, label) => html`<option value="${value}" ${w === value ? roh('selected') : ''}>${label}</option>`;
-  return html`${opt('', 'keine Absage')}${opt('90', 'keine 90')}${opt('60', 'keine 60')}${opt('30', 'keine 30')}${opt('schwarz', 'schwarz')}`;
 }
 
 function oeffneDialog({ id = null, vorgabe = null, titel = 'Spiel eintragen' } = {}) {
@@ -389,9 +422,18 @@ function oeffneDialog({ id = null, vorgabe = null, titel = 'Spiel eintragen' } =
   $('btn-speichern').textContent = id ? 'Korrektur speichern' : 'Eintragen';
   aktualisiereSperren();
   aktualisiereVorschau();
-  $('spiel-dialog').showModal();
-  // Fokus ins erste Feld, damit Tastatur und Screenreader direkt dort beginnen
-  $('spiel-felder').querySelector('input:not(:disabled)')?.focus();
+  const d = $('spiel-dialog');
+  const form = $('spiel-form');
+  oben(d, form);
+  d.showModal();
+  // Fokus ins erste Feld, ohne zu scrollen. Der Dialog beginnt immer oben.
+  $('spiel-felder').querySelector('input:not(:disabled)')?.focus({ preventScroll: true });
+  oben(d, form);
+}
+
+// Setzt Scrollbereiche auf den Anfang, sonst bleibt die Position vom letzten Öffnen erhalten.
+function oben(...els) {
+  for (const el of els) el.scrollTop = 0;
 }
 
 // Eingabe aus dem Spiel in die Form-Vorgabe umwandeln (für Korrekturen)
@@ -430,8 +472,8 @@ function leseFormular() {
       kontra: Boolean(f.querySelector('input[name="ansage-kontra"]')?.checked),
     },
     absagen: {
-      re: f.querySelector('#f-absage-re')?.value || null,
-      kontra: f.querySelector('#f-absage-kontra')?.value || null,
+      re: f.querySelector('input[name="absage-re"]:checked')?.value || null,
+      kontra: f.querySelector('input[name="absage-kontra"]:checked')?.value || null,
     },
     sonder: solo
       ? { re: { ...ohneSonder }, kontra: { ...ohneSonder } }
@@ -439,7 +481,7 @@ function leseFormular() {
         re: { doppelkopf: zahl('#f-dk-re') ?? 0, fuchs: zahl('#f-fuchs-re') ?? 0 },
         kontra: { doppelkopf: zahl('#f-dk-kontra') ?? 0, fuchs: zahl('#f-fuchs-kontra') ?? 0 },
       },
-    karlchen: solo ? null : f.querySelector('#f-karlchen')?.value || null,
+    karlchen: solo ? null : f.querySelector('input[name="karlchen"]:checked')?.value || null,
   };
 }
 
@@ -447,11 +489,10 @@ function leseFormular() {
 function aktualisiereSperren() {
   const f = $('spiel-felder');
   for (const p of ['re', 'kontra']) {
-    const sel = f.querySelector(`#f-absage-${p}`);
     const ansage = f.querySelector(`input[name="ansage-${p}"]`);
-    if (sel && ansage) {
-      sel.disabled = !ansage.checked;
-      if (!ansage.checked) sel.value = '';
+    for (const cb of f.querySelectorAll(`input[name="absage-${p}"]`)) {
+      cb.disabled = !ansage.checked;
+      if (!ansage.checked) cb.checked = false;
     }
   }
   const aussetzer = [...f.querySelectorAll('input[name="aussetzer"]')];
@@ -464,11 +505,9 @@ function aktualisiereSperren() {
     : 'Die übrigen Mitspielenden bilden die Kontra-Partei.';
   f.querySelector('label[for="f-augen"]').textContent = solo ? 'Augen des Solospielers' : 'Augen der Re-Partei';
   // Beim Solo heißt „Re“ der Solospieler, „Kontra“ die drei Gegner (TSR 2.4.7, 6.2.2)
-  f.querySelector('input[name="ansage-re"]').parentElement.querySelector('span').textContent = solo ? 'Solospieler hat „Re“ angesagt' : 'Re angesagt';
-  f.querySelector('input[name="ansage-kontra"]').parentElement.querySelector('span').textContent = solo ? 'Gegner haben „Kontra“ angesagt' : 'Kontra angesagt';
-  f.querySelector('label[for="f-absage-re"]').textContent = solo ? 'Absage des Solospielers' : 'Absage der Re-Partei';
-  f.querySelector('label[for="f-absage-kontra"]').textContent = solo ? 'Absage der Gegner' : 'Absage der Kontra-Partei';
-  f.querySelector('#sonder-punkte').hidden = solo;
+  f.querySelector('#titel-re').textContent = solo ? 'Solospieler' : 'Re';
+  f.querySelector('#titel-kontra').textContent = solo ? 'Gegner' : 'Kontra';
+  for (const el of f.querySelectorAll('.sonder-teil')) el.hidden = solo;
   for (const cb of re) {
     const gesetzt = aussetzer.some((a) => a.checked && a.value === cb.value);
     cb.disabled = gesetzt;
@@ -484,7 +523,7 @@ function aktualisiereSperren() {
 function fehlerKategorie(msg) {
   if (/Augen/.test(msg)) return 'augen';
   if (/Absage|Ansage/.test(msg)) return 'absagen';
-  if (/Sonder|Doppelkopf|Füchse|Karlchen/.test(msg)) return 'sonderpunkte';
+  if (/Sonder|Doppelkopf|Füchse|Karlchen/.test(msg)) return 'absagen';
   if (/Stich/.test(msg)) return 'sonder';
   return 'spieler';
 }
@@ -769,6 +808,12 @@ function verbinde() {
   form.addEventListener('change', (e) => {
     // Beim Solo gibt es nur einen Solospieler. Die zuletzt angeklickte Person gewinnt.
     // Wechselt man auf ein Solo, bleibt die erste gewählte Person übrig.
+    // Absagen je Partei und Karlchen: nur eine Wahl, auch über beide Parteien hinweg
+    if (e.target.checked && (e.target.name === 'karlchen' || e.target.name.startsWith('absage-'))) {
+      form.querySelectorAll(`input[name="${e.target.name}"]`).forEach((cb) => {
+        if (cb !== e.target) cb.checked = false;
+      });
+    }
     const solo = (form.querySelector('input[name="art"]:checked')?.value || 'normal') !== 'normal';
     if (solo && (e.target.name === 're' && e.target.checked || e.target.name === 'art')) {
       const gewaehlt = [...form.querySelectorAll('input[name="re"]:checked')];
