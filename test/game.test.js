@@ -160,8 +160,23 @@ describe('Absagen (TSR 6.3, 7.1.1 Nr. 5 und 7, 7.1.2 Nr. 5 und 7)', () => {
       'vier',
     );
     assert.equal(r.sieger, 'kontra');
-    // Grund 1, Re unter 90, 60, 30 (+3), schwarz (+1), Kontra angesagt (+2), Absage (+1), Zusatzpunkt (+1)
-    assert.equal(r.vRe, -9);
+    // Grund 1, Re unter 90, 60, 30 (+3), schwarz (+1), Kontra angesagt (+2), vier Absage-Stufen (+4, TSR 6.4.3),
+    // gegen die Kreuz-Damen gewonnen (+1)
+    assert.equal(r.vRe, -12);
+  });
+
+  test('Übersprungene Absagen zählen mit (TSR 6.4.3)', () => {
+    const r = auswerten(spiel({ augenRe: 181, ansagen: { re: true, kontra: false }, absagen: { re: 60, kontra: null } }), 'vier');
+    // Grund 1, Kontra unter 90 und 60 (+2), Re angesagt (+2), keine 90 und keine 60 abgesagt (+2)
+    assert.equal(r.vRe, 7);
+    assert.equal(r.posten.filter((p) => p.text.includes('abgesagt')).length, 2);
+  });
+
+  test('Erreicht gegen Absage zählt je Stufe (TSR 7.2.2 e, 6.4.3)', () => {
+    const r = auswerten(spiel({ augenRe: 120, ansagen: { re: false, kontra: true }, absagen: { re: null, kontra: 60 } }), 'vier');
+    // Re gewinnt: Grund 1, Kontra angesagt (+2), zwei Absagen (+2), 120 gegen keine 90 und 90 gegen keine 60 (+2)
+    assert.equal(r.sieger, 're');
+    assert.equal(r.vRe, 7);
   });
 
   test('Beide sagen keine 60 ab und keiner erreicht sein Ziel: niemand gewinnt (TSR 7.1.3)', () => {

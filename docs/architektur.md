@@ -39,7 +39,7 @@ Der Bildschirm wird bei jeder Änderung aus dem Zustand gezeichnet. Das DOM häl
 
 ## Service Worker und Versionierung
 
-- Cache-Name `doppelkopf-zaehler-v1` in `sw.js`.
+- Cache-Name `doppelkopf-zaehler-v<Nummer>` in `sw.js`. Beim Aktivieren werden nur die eigenen alten Caches gelöscht (`PREFIX`), denn alle Apps der Spieletafel teilen sich auf derselben Adresse einen Cache-Speicher.
 - `css/style.css?v=1` und `js/app.js?v=1` in `index.html`.
 - Bei jeder Änderung an den App-Dateien wird der Cache-Name und der Versionsparameter zusammen erhöht. `test/version.test.js` prüft, dass beides passt.
 
