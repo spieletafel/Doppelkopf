@@ -361,26 +361,25 @@ const ABSAGE_KNOEPFE = [
   ['schwarz', '0', 'schwarz (keine 0)'],
 ];
 
-// Ein Zähler mit Kurzname, z. B. „40+“ (Doppelkopf) oder „◇A“ (Fuchs). Die Zahl steht in der Mitte.
-function zaehler(id, kurz, lang, wert, max) {
-  return html`<div class="zaehler"><span class="zaehler-name" aria-hidden="true">${kurz}</span><div class="stepper"><button type="button" data-step="-1" aria-label="${lang}: ein weniger"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><input id="${id}" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${wert}" aria-label="${lang}, Anzahl"><button type="button" data-step="1" aria-label="${lang}: ein mehr"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div></div>`;
+// Zahl als Knopfreihe, z. B. Doppelköpfe 0 bis 4 oder Füchse 0 bis 2. Kein Eingabefeld.
+// Die Kurzform (40+, ◇A) steht vorn. Ein Knopf ist immer gewählt, die 0 setzt zurück.
+function zahlKnoepfe(name, kurz, lang, wert, max) {
+  return html`<div class="zaehler" role="group" aria-label="${lang}"><span class="zaehler-name" aria-hidden="true">${kurz}</span>${Array.from({ length: max + 1 }, (_, n) => html`<input type="radio" name="${name}" id="${name}-${n}" value="${n}" ${n === wert ? roh('checked') : ''}><label for="${name}-${n}" title="${lang}: ${n}"><span class="sr-only">${lang}: </span>${n}</label>`)}</div>`;
 }
 
-// Eine Partei in einer Spalte: Ansage, Absage-Knöpfe, Sonderpunkte (Doppelkopf, Fuchs, Karlchen).
-// Beim Solo sind die Sonderpunkte ausgeblendet (in aktualisiereSperren).
-function spalte(p, titel, v) {
+// Eine Partei in einer Spalte. Kopf: Name und Ansage. Darunter die Absage-Knöpfe ohne eigene Beschriftung,
+// dann Doppelköpfe, Füchse und Karlchen. Beim Solo sind die Sonderpunkte ausgeblendet (aktualisiereSperren).
+function spalte(p, titel, v, modus) {
+  const m = MODI[modus];
   const sonder = v.sonder[p];
   const ansage = v.ansagen[p];
   const absage = v.absagen[p] ?? '';
   return html`<div class="spalte" data-spalte="${p}">
-    <h3 id="titel-${p}">${titel}</h3>
-    <div class="segments kompakt"><input type="checkbox" id="ansage-${p}" name="ansage-${p}" ${ansage ? roh('checked') : ''}><label for="ansage-${p}">Angesagt</label></div>
-    <div class="absage-zeile"><span class="mini muted" id="absage-titel-${p}">Absage</span>
-      <div class="segments kompakt" role="group" aria-labelledby="absage-titel-${p}">${ABSAGE_KNOEPFE.map(([wert, kurz, lang]) => html`<input type="checkbox" id="absage-${p}-${wert}" name="absage-${p}" value="${wert}" ${absage === wert ? roh('checked') : ''} ${ansage ? '' : roh('disabled')}><label for="absage-${p}-${wert}" title="${lang}"><span aria-hidden="true">${kurz}</span><span class="sr-only">${lang}</span></label>`)}</div>
-    </div>
+    <div class="spalte-kopf"><h3 id="titel-${p}">${titel}</h3><div class="segments kompakt"><input type="checkbox" id="ansage-${p}" name="ansage-${p}" ${ansage ? roh('checked') : ''}><label for="ansage-${p}">Ansage</label></div></div>
+    <div class="segments kompakt" role="group" aria-label="Absage ${titel}">${ABSAGE_KNOEPFE.map(([wert, kurz, lang]) => html`<input type="checkbox" id="absage-${p}-${wert}" name="absage-${p}" value="${wert}" ${absage === wert ? roh('checked') : ''} ${ansage ? '' : roh('disabled')}><label for="absage-${p}-${wert}" title="${lang}"><span aria-hidden="true">${kurz}</span><span class="sr-only">${lang}</span></label>`)}</div>
     <div class="sonder-teil">
-      ${zaehler(`f-dk-${p}`, '40+', `Doppelkopf ${titel}`, sonder.doppelkopf, 12)}
-      ${zaehler(`f-fuchs-${p}`, '◇A', `Fuchs gefangen ${titel}`, sonder.fuchs, 2)}
+      ${zahlKnoepfe(`dk-${p}`, '40+', `Doppelkopf ${titel}`, sonder.doppelkopf, m.maxDoppelkopf)}
+      ${zahlKnoepfe(`fuchs-${p}`, '◇A', `Fuchs gefangen ${titel}`, sonder.fuchs, m.maxFuchs)}
       <div class="segments kompakt"><input type="checkbox" id="karlchen-${p}" name="karlchen" value="${p}" ${v.karlchen === p ? roh('checked') : ''}><label for="karlchen-${p}">Karlchen</label></div>
     </div>
   </div>`;
@@ -404,7 +403,7 @@ function baueFormular(modus, vorgabe, namen, rundenNr, soli = STANDARD_SOLI) {
     <fieldset class="feld" data-feld="spieler"><legend id="re-legend">Re-Partei (genau ${m.re} Spieler)</legend><div class="checks">${namen.map((nm, i) => html`<label><input type="checkbox" name="re" value="${i}" ${v.re.includes(i) ? roh('checked') : ''}><span>${nm}</span></label>`)}</div><p id="re-hint" class="hint small muted">Die übrigen Mitspielenden bilden die Kontra-Partei.</p></fieldset>
     ${feldAugen(v.augenRe, m.augen)}
     <fieldset class="feld" data-feld="absagen"><legend>Ansagen, Absagen und Sonderpunkte</legend>
-      <div class="duo">${spalte('re', 'Re', v)}${spalte('kontra', 'Kontra', v)}</div>
+      <div class="duo">${spalte('re', 'Re', v, modus)}${spalte('kontra', 'Kontra', v, modus)}</div>
       <p class="hint small muted">Eine Absage braucht die eigene Ansage vorher (DDV 6.3.2). Die 0 steht für schwarz, also keinen Stich. Doppelkopf ist ein Stich mit 40 oder mehr Augen. ◇A ist der Fuchs.</p>
     </fieldset>`;
   return felder;
@@ -459,6 +458,7 @@ function leseFormular() {
     return Number(el.value);
   };
   const augen = zahl('#f-augen');
+  const wahl = (name) => Number(f.querySelector(`input[name="${name}"]:checked`)?.value ?? 0);
   const art = f.querySelector('input[name="art"]:checked')?.value || 'normal';
   const solo = art !== 'normal';
   const ohneSonder = { doppelkopf: 0, fuchs: 0 };
@@ -478,8 +478,8 @@ function leseFormular() {
     sonder: solo
       ? { re: { ...ohneSonder }, kontra: { ...ohneSonder } }
       : {
-        re: { doppelkopf: zahl('#f-dk-re') ?? 0, fuchs: zahl('#f-fuchs-re') ?? 0 },
-        kontra: { doppelkopf: zahl('#f-dk-kontra') ?? 0, fuchs: zahl('#f-fuchs-kontra') ?? 0 },
+        re: { doppelkopf: wahl('dk-re'), fuchs: wahl('fuchs-re') },
+        kontra: { doppelkopf: wahl('dk-kontra'), fuchs: wahl('fuchs-kontra') },
       },
     karlchen: solo ? null : f.querySelector('input[name="karlchen"]:checked')?.value || null,
   };
@@ -523,7 +523,7 @@ function aktualisiereSperren() {
 function fehlerKategorie(msg) {
   if (/Augen/.test(msg)) return 'augen';
   if (/Absage|Ansage/.test(msg)) return 'absagen';
-  if (/Sonder|Doppelkopf|Füchse|Karlchen/.test(msg)) return 'absagen';
+  if (/Sonder|Doppelk|Füchse|Fuchs|Karlchen/.test(msg)) return 'absagen';
   if (/Stich/.test(msg)) return 'sonder';
   return 'spieler';
 }

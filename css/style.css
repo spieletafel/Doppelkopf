@@ -144,11 +144,20 @@ legend { font-weight: 700; padding: 0; margin-bottom: 8px; display: flex; align-
 .mini { font-size: 0.8rem; font-weight: 600; }
 .absage-zeile { display: grid; gap: 4px; }
 .sonder-teil { display: grid; gap: 8px; }
-.zaehler { display: flex; align-items: center; gap: 6px; }
-.zaehler-name { min-width: 2.2em; font-weight: 700; font-size: 0.95rem; }
-.zaehler .stepper { flex: 1; gap: 4px; min-width: 0; }
-.zaehler .stepper input { flex: 0 0 44px; width: 44px; min-height: 40px; font-size: 1.05rem; padding: 0; }
-.zaehler .stepper button { width: 34px; min-height: 40px; }
+.spalte-kopf { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: nowrap; }
+.spalte-kopf h3 { white-space: nowrap; }
+.spalte-kopf .kompakt label { flex: 0 0 auto; padding: 0 10px; }
+.zaehler { display: flex; align-items: center; gap: 3px; }
+.zaehler-name { min-width: 2.2em; font-weight: 700; font-size: 0.9rem; }
+.zaehler input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.zaehler label {
+  flex: 1 1 0; min-width: 0; min-height: 38px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: 2px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer;
+  font-weight: 700; font-size: 0.95rem; user-select: none;
+}
+.zaehler label:hover { border-color: var(--akzent); }
+.zaehler input:checked + label { border-color: var(--akzent); background: var(--akzent-weich); }
+.zaehler input:focus-visible + label { outline: 3px solid var(--akzent); outline-offset: 2px; }
 
 .check { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; font-weight: 600; }
 .check input { width: 22px; height: 22px; accent-color: var(--akzent); margin: 0; }

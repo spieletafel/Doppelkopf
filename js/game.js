@@ -15,10 +15,12 @@ export const ZIELE = [null, 24, 30]; // Spiele je Runde; null = ohne Ziel
 // `solo`: in diesem Modus gibt es Soli. Für „drei Re-Damen“ regelt der DDV-Text nichts dazu.
 export const MODI = {
   // `augen`: Augen je Spiel. 240 bei 48 Karten (TSR 2.2.1). Sechs Spieler mit drei Re-Damen: 360 bei 72 Karten.
-  vier: { spieler: 4, aussetzen: 0, re: 2, augen: 240, solo: true, name: 'Vier Spieler' },
-  fuenf: { spieler: 5, aussetzen: 1, re: 2, augen: 240, solo: true, name: 'Fünf Spieler, der Geber setzt aus' },
-  sechsAussetzen: { spieler: 6, aussetzen: 2, re: 2, augen: 240, solo: true, name: 'Sechs Spieler, zwei setzen aus' },
-  sechsReDamen: { spieler: 6, aussetzen: 0, re: 3, augen: 360, solo: false, name: 'Sechs Spieler, drei Re-Damen' },
+  // `maxDoppelkopf`, `maxFuchs`: höchstens so viele Doppelköpfe und Füchse je Spiel, beide Parteien zusammen.
+  // 240 Augen: 4 und 2 (Vorgabe). 360 Augen: die 240-Werte im Verhältnis 360:240, also 6 und 3 (Annahme).
+  vier: { spieler: 4, aussetzen: 0, re: 2, augen: 240, maxDoppelkopf: 4, maxFuchs: 2, solo: true, name: 'Vier Spieler' },
+  fuenf: { spieler: 5, aussetzen: 1, re: 2, augen: 240, maxDoppelkopf: 4, maxFuchs: 2, solo: true, name: 'Fünf Spieler, der Geber setzt aus' },
+  sechsAussetzen: { spieler: 6, aussetzen: 2, re: 2, augen: 240, maxDoppelkopf: 4, maxFuchs: 2, solo: true, name: 'Sechs Spieler, zwei setzen aus' },
+  sechsReDamen: { spieler: 6, aussetzen: 0, re: 3, augen: 360, maxDoppelkopf: 6, maxFuchs: 3, solo: false, name: 'Sechs Spieler, drei Re-Damen' },
 };
 
 // Spielarten. `normal` ist das Normalspiel; die anderen sind Soli (TSR 2.3.3).
@@ -127,15 +129,23 @@ export function pruefeSpiel(eingabe, modus) {
   }
   for (const p of PARTEIEN) {
     const so = s.sonder[p];
-    if (!Number.isInteger(so.doppelkopf) || so.doppelkopf < 0 || so.doppelkopf > 12) {
-      throw new RangeError('Doppelkopf: 0 bis 12 Stiche sind möglich.');
+    if (!Number.isInteger(so.doppelkopf) || so.doppelkopf < 0 || so.doppelkopf > m.maxDoppelkopf) {
+      throw new RangeError(`Doppelköpfe: 0 bis ${m.maxDoppelkopf} sind möglich.`);
     }
-    if (!Number.isInteger(so.fuchs) || so.fuchs < 0 || so.fuchs > 2) {
-      throw new RangeError('Füchse: 0 bis 2 sind möglich.');
+    if (!Number.isInteger(so.fuchs) || so.fuchs < 0 || so.fuchs > m.maxFuchs) {
+      throw new RangeError(`Füchse: 0 bis ${m.maxFuchs} sind möglich.`);
     }
     if (s.stichlos === p && (so.doppelkopf > 0 || so.fuchs > 0)) {
       throw new RangeError(`${PARTEI_NAME[p]} hat keinen Stich und kann deshalb keine Sonderpunkte aus Stichen haben.`);
     }
+  }
+  const dkGesamt = PARTEIEN.reduce((a, p) => a + s.sonder[p].doppelkopf, 0);
+  if (dkGesamt > m.maxDoppelkopf) {
+    throw new RangeError(`Es gibt höchstens ${m.maxDoppelkopf} Doppelköpfe in einem Spiel.`);
+  }
+  const fuchsGesamt = PARTEIEN.reduce((a, p) => a + s.sonder[p].fuchs, 0);
+  if (fuchsGesamt > m.maxFuchs) {
+    throw new RangeError(`Es gibt höchstens ${m.maxFuchs} Füchse in einem Spiel.`);
   }
   if (s.karlchen !== null && !PARTEIEN.includes(s.karlchen)) {
     throw new RangeError('Unbekannte Angabe zum Karlchen.');

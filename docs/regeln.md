@@ -68,7 +68,7 @@ Die Absage-Punkte (c, d) zählen für die Siegerpartei, unabhängig davon, welch
 | Karo-Ass (Fuchs) der Gegenpartei gefangen | 1 je Fuchs | die Partei, die ihn fängt. Eingabe als Anzahl (0 bis 2). |
 | Kreuz-Bube (Karlchen) macht den letzten Stich | 1 | die Partei, die den letzten Stich macht. |
 
-Sonderpunkte gelten nur beim Normalspiel. Sie werden zuerst gegeneinander verrechnet und danach mit den Punkten aus 7.2.2 (TSR 7.2.3). Eine Partei ohne Stich kann keine Stichpunkte haben, das prüft die App.
+Sonderpunkte gelten nur beim Normalspiel. Sie werden zuerst gegeneinander verrechnet und danach mit den Punkten aus 7.2.2 (TSR 7.2.3). Eine Partei ohne Stich kann keine Stichpunkte haben, das prüft die App. Die Eingabe hat Knopfreihen. Höchstens 4 Doppelköpfe und 2 Füchse je Spiel, beide Parteien zusammen (Vorgabe für 240 Augen). Bei 360 Augen sind es 6 und 3, im Verhältnis 360 zu 240 (Annahme, siehe Offene Punkte).
 
 ### Rechnung
 
