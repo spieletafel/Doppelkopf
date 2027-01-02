@@ -21,7 +21,6 @@ function solo(extra = {}) {
     augenRe: 121,
     ansagen: { re: false, kontra: false },
     absagen: { re: null, kontra: null },
-    stichlos: null,
     sonder: { re: { doppelkopf: 0, fuchs: 0 }, kontra: { doppelkopf: 0, fuchs: 0 } },
     karlchen: null,
     ...extra,
@@ -76,7 +75,7 @@ describe('Punktwertung beim Solo (TSR 7.2.4)', () => {
 
   test('Fleischloser, Solo-Spieler hat keinen Stich: Grundwert und Schwarz, also +5 für Kontra', () => {
     // Gewinn für Kontra (1), unter 90/60/30 (3), Re schwarz (1) = 5
-    const e = auswerten(solo({ art: 'fleischlos', augenRe: 0, stichlos: 're' }), 'vier');
+    const e = auswerten(solo({ art: 'fleischlos', augenRe: 0 }), 'vier');
     assert.equal(e.sieger, 'kontra');
     assert.deepEqual(e.delta, [-15, 5, 5, 5]);
   });

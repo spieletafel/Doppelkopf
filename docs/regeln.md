@@ -13,12 +13,14 @@ Umgesetzt sind das **Normalspiel** und die **sieben Soli** (TSR 2.3.3) für 4, 5
 ## Ablauf eines Spiels
 
 1. **Einstellungen:** Spielerzahl (4, 5 oder 6), bei 6 die Variante, Namen und Ziel (ohne Ziel, 24 oder 30 Spiele).
-2. **Spiel eintragen:** Aussetzer, Re-Partei, Augen der Re-Partei, Ansagen, Absagen, Partei ohne Stich, Sonderpunkte und Karlchen. Die Vorschau zeigt den Sieger und die Punkte vor dem Eintragen.
+2. **Spiel eintragen:** Aussetzer, Re-Partei, Augen der Re-Partei, Ansagen, Absagen, Sonderpunkte und Karlchen. Ob eine Partei „ohne Stich“ ist, wird aus den Augen abgeleitet (siehe unten). Die Vorschau zeigt den Sieger und die Punkte vor dem Eintragen.
 3. **Spielende:** Mit dem Ziel nach dem letzten Spiel automatisch, sonst über „Spiel beenden“. Danach zeigt die App den Endstand.
 
 ## Augen und Sieger (TSR 2.2.1, 7.1)
 
-Das Blatt hat 48 Karten und 240 Augen (TSR 2.2.1). Die App fragt die Augen der Re-Partei ab, die der Kontra-Partei ergeben sich daraus.
+Das Blatt hat 48 Karten und 240 Augen (TSR 2.2.1). Die App fragt die Augen der Re-Partei ab, die der Kontra-Partei ergeben sich daraus. Bei sechs Spielern mit drei Re-Damen sind es 360 Augen (72 Karten, Annahme, siehe Offene Punkte).
+
+**Keine Stiche (schwarz):** Die App fragt das nicht mehr ab. Sie leitet es aus den Augen ab: 0 Augen der Re-Partei heißt Re ohne Stich, alle Augen (240 bzw. 360) heißt Kontra ohne Stich. Die Vorschau zeigt den abgeleiteten Wert. Die Gewinnregeln für „schwarz“ (TSR 7.1.1 Nr. 6 und 8) und die Punkte für „schwarz gespielt“ (7.2.2 a) nutzen diesen Wert.
 
 ### Ohne Absage
 
@@ -97,7 +99,7 @@ Beim Solo spielt ein Spieler allein gegen die drei anderen (TSR 2.4.7). Der Solo
 | 4 Spieler | Zwei gegen zwei, alle spielen. Am Vierertisch wird im Turnier gespielt. | TSR 8.3.1 |
 | 5 Spieler | Der Geber setzt aus und bekommt weder Plus- noch Minuspunkte. Die übrigen vier spielen zwei gegen zwei. Vorschlag: der Geber wechselt reihum. | TSR 10.1.1, 10.1.2 |
 | 6 Spieler, zwei setzen aus | Je Spiel setzen zwei Spieler aus und bekommen 0. Die übrigen vier spielen zwei gegen zwei. Vorschlag: Paare wechseln, jedes Paar setzt alle drei Spiele einmal aus. | Annahme, siehe unten |
-| 6 Spieler, drei Re-Damen | Alle sechs spielen, drei Re gegen drei Kontra. Punktwertung wie oben. Keine Soli. | Annahme, siehe unten |
+| 6 Spieler, drei Re-Damen | Alle sechs spielen, drei Re gegen drei Kontra. 360 Augen. Gewinnschwelle 181 (180, wenn nur Kontra angesagt). Keine Soli. | Annahme, siehe unten |
 
 ## Ziel
 
@@ -110,7 +112,7 @@ Beim Solo spielt ein Spieler allein gegen die drei anderen (TSR 2.4.7). Der Solo
 Diese Punkte sind nicht eindeutig geregelt oder die App macht dazu eine Annahme. Sie sollten geprüft werden, bevor sich jemand darauf verlässt.
 
 1. **Sechser-Tisch (zwei setzen aus):** Die TSR erwähnen Sechser-Tische nur am Rand (TSR 10, Einleitung), ohne Regel. Die App nimmt an: zwei setzen je Spiel aus, bekommen 0, die übrigen vier spielen wie am Vierertisch. Welche Spieler aussetzen, ist frei wählbar.
-2. **Sechser-Tisch (drei Re-Damen):** Dazu gibt es im DDV-Text nichts. Die Annahme: alle sechs spielen drei gegen drei, 240 Augen, Punktwertung wie oben. Offen ist, welche Karten verteilt werden, wie viele Karten jeder Spieler hat und welche Dame als Kreuz-Dame zählt. Die Wikipedia-Variante „Wildwechsel“ (48 Karten an sechs Spieler, drei Parteien) ist **nicht** umgesetzt, das ist ein anderes Spiel.
+2. **Sechser-Tisch (drei Re-Damen):** Dazu gibt es im DDV-Text nichts. Die Annahme: alle sechs spielen drei gegen drei, 360 Augen (72 Karten), Gewinnschwelle halbiert wie bei 240 (181, bzw. 180 bei nur angesagter Kontra), Punktwertung wie oben. Offen ist, welche Karten verteilt werden, wie viele Karten jeder Spieler hat und welche Dame als Kreuz-Dame zählt. Die Wikipedia-Variante „Wildwechsel“ (48 Karten an sechs Spieler, drei Parteien) ist **nicht** umgesetzt, das ist ein anderes Spiel.
 3. **Gewinnregeln 7 und 8 bei eigener Absage:** TSR 7.1.1 Nr. 7 und 8 gelten nur, wenn die Partei „sich nicht durch eine Absage zu einer höheren Augenzahl verpflichtet hat“. Die App wendet die Regel nur an, wenn die Partei gar keine Absage gemacht hat. Ob eine niedrigere eigene Absage die Regel wieder auslöst, ist im Text nicht eindeutig.
 4. **Punkte ohne Sieger (TSR 7.1.3):** Der Text nennt „7.2.2 (a)“ als Punkte, die auch ohne Sieger zählen. Der Grundwert und die Unterspiel-Punkte setzen aber einen Sieger voraus. Die App zählt ohne Sieger nur (e) und (f) sowie die Sonderpunkte.
 5. **Unterspiel-Punkte sind gestaffelt gelesen:** Unter 30 gespielt gibt alle drei Unterspiel-Punkte (unter 90, 60 und 30). Der Text sagt „zusätzlich“ und nennt die Punkte getrennt, das lässt sich so lesen.
@@ -121,7 +123,9 @@ Diese Punkte sind nicht eindeutig geregelt oder die App macht dazu eine Annahme.
 10. **Soli am Sechser-Tisch:** Zwei setzen aus: ein Solo wird wie am Vierertisch gewertet, also 1 gegen 3 mit Faktor 3. Die zwei Aussetzenden bekommen 0. Drei Re-Damen: Soli sind ausgeschlossen, weil dazu im DDV-Text keine Regel steht.
 11. **Pflichtsolo und Lustsolo (TSR 4.2, 4.3, 8.6):** Die App unterscheidet nicht, ob ein Solo Pflicht- oder Lustsolo ist. Die Reihenfolge der Pflichtsoli und das Vorführen (TSR 4.2.3, 8.6) erfasst sie nicht. Die Punkte sind davon unabhängig.
 12. **Absagen beim Solo:** TSR 7.2.4 nennt nur die Punkte nach 7.2.2. Die App rechnet die Absagepunkte (c bis f) deshalb auch beim Solo, wie beim Normalspiel.
+13. **Keine Stiche aus den Augen:** Die App leitet „ohne Stich“ aus 0 bzw. voller Augenzahl ab. Das stimmt nicht in jedem Fall: ein Stich mit lauter 0-Augen-Karten (zum Beispiel vier Neunen) ist möglich. Dann hätte die Partei trotz 0 Augen einen Stich. Die Eingabe kann das nicht erfassen. Ob das für die Gewinnregeln „schwarz“ eine Rolle spielt, ist zu klären.
+14. **Sechser-Tisch mit 360 Augen, Absage- und Unterspiel-Schwellen:** Die Gewinnschwelle ist halbiert (181 bzw. 180). Die Schwellen für Absagen (151, 181, 211 und 120, 90, 60, 30) und für Unterspiel (90, 60, 30) sind unverändert aus dem 240-Augen-Text übernommen. Das ist nicht belegt und sollte bestätigt werden.
 
 ## Fehlermeldungen
 
-Jede Eingabe, die die Regeln verletzt, sperrt „Eintragen“ und nennt den Grund. Beispiele: „Eine Absage ist nur zulässig, wenn die eigene Partei vorher angesagt hat (TSR 6.3.2).“ oder „Die Re-Partei hat keinen Stich, also kann sie keine Augen haben.“
+Jede Eingabe, die die Regeln verletzt, sperrt „Eintragen“ und nennt den Grund. Beispiele: „Eine Absage ist nur zulässig, wenn die eigene Partei vorher angesagt hat (TSR 6.3.2).“ oder „Augen der Re-Partei liegen zwischen 0 und 360.“ (bei drei Re-Damen)

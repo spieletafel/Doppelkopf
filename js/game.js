@@ -6,7 +6,7 @@
 
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 6;
-export const AUGEN_GESAMT = 240; // TSR 2.2.1: 48 Karten, 60 Augen je Farbe
+export const AUGEN_GESAMT = 240; // TSR 2.2.1: 48 Karten, 60 Augen je Farbe (Standard; je Modus siehe MODI)
 export const MAX_NAME_LAENGE = 20;
 export const STORAGE_KEY = 'doppelkopf-zaehler:v1';
 export const ZIELE = [null, 24, 30]; // Spiele je Runde; null = ohne Ziel
@@ -14,10 +14,11 @@ export const ZIELE = [null, 24, 30]; // Spiele je Runde; null = ohne Ziel
 // Spielmodi. `aussetzen` Spieler setzen je Spiel aus, `re` ist die Größe der Re-Partei.
 // `solo`: in diesem Modus gibt es Soli. Für „drei Re-Damen“ regelt der DDV-Text nichts dazu.
 export const MODI = {
-  vier: { spieler: 4, aussetzen: 0, re: 2, solo: true, name: 'Vier Spieler' },
-  fuenf: { spieler: 5, aussetzen: 1, re: 2, solo: true, name: 'Fünf Spieler, der Geber setzt aus' },
-  sechsAussetzen: { spieler: 6, aussetzen: 2, re: 2, solo: true, name: 'Sechs Spieler, zwei setzen aus' },
-  sechsReDamen: { spieler: 6, aussetzen: 0, re: 3, solo: false, name: 'Sechs Spieler, drei Re-Damen' },
+  // `augen`: Augen je Spiel. 240 bei 48 Karten (TSR 2.2.1). Sechs Spieler mit drei Re-Damen: 360 bei 72 Karten.
+  vier: { spieler: 4, aussetzen: 0, re: 2, augen: 240, solo: true, name: 'Vier Spieler' },
+  fuenf: { spieler: 5, aussetzen: 1, re: 2, augen: 240, solo: true, name: 'Fünf Spieler, der Geber setzt aus' },
+  sechsAussetzen: { spieler: 6, aussetzen: 2, re: 2, augen: 240, solo: true, name: 'Sechs Spieler, zwei setzen aus' },
+  sechsReDamen: { spieler: 6, aussetzen: 0, re: 3, augen: 360, solo: false, name: 'Sechs Spieler, drei Re-Damen' },
 };
 
 // Spielarten. `normal` ist das Normalspiel; die anderen sind Soli (TSR 2.3.3).
@@ -49,6 +50,14 @@ const PARTEI_NAME = { re: 'Re', kontra: 'Kontra' };
 const MINUS = '\u2212';
 
 export const gegenpartei = (p) => (p === 're' ? 'kontra' : 're');
+
+// Gewinnschwelle der Re-Partei: die Hälfte plus 1 Auge. Nur Kontra angesagt: die Hälfte (TSR 7.1.1 Nr. 1, 7.1.2 Nr. 2, 4).
+// Bei 240 Augen ergibt das 121 und 120, wie im DDV-Text.
+export const gewinnschwelle = (gesamt, nurKontra) => (nurKontra ? gesamt / 2 : gesamt / 2 + 1);
+
+// „Keine Stiche“ wird nicht mehr abgefragt, sondern aus den Augen abgeleitet:
+// 0 Augen der Re-Partei heißt Re ohne Stich, alle Augen heißt Kontra ohne Stich.
+export const stichlosAus = (augenRe, gesamt) => (augenRe === 0 ? 're' : augenRe === gesamt ? 'kontra' : null);
 
 export function pluralSpiele(n) {
   return n === 1 ? '1 Spiel' : `${n} Spiele`;
@@ -102,9 +111,11 @@ export function pruefeSpiel(eingabe, modus) {
   } else if (s.re.length !== m.re) {
     throw new RangeError(`Wähle genau ${m.re} Spieler für die Re-Partei.`);
   }
-  if (!Number.isInteger(s.augenRe) || s.augenRe < 0 || s.augenRe > AUGEN_GESAMT) {
-    throw new RangeError(`Die Augen der Re-Partei liegen zwischen 0 und ${AUGEN_GESAMT}.`);
+  const gesamt = m.augen;
+  if (!Number.isInteger(s.augenRe) || s.augenRe < 0 || s.augenRe > gesamt) {
+    throw new RangeError(`Die Augen der Re-Partei liegen zwischen 0 und ${gesamt}.`);
   }
+  s.stichlos = stichlosAus(s.augenRe, gesamt);
   for (const p of PARTEIEN) {
     const a = s.absagen[p];
     if (a !== null && !ABSAGEN[a]) throw new RangeError('Unbekannte Absage.');
@@ -113,15 +124,6 @@ export function pruefeSpiel(eingabe, modus) {
         `Eine Absage ist nur zulässig, wenn die eigene Partei vorher angesagt hat (TSR 6.3.2). ${PARTEI_NAME[p]} hat nicht angesagt.`,
       );
     }
-  }
-  if (s.stichlos !== null && !PARTEIEN.includes(s.stichlos)) {
-    throw new RangeError('Unbekannte Angabe zu den Stichen.');
-  }
-  if (s.stichlos === 're' && s.augenRe !== 0) {
-    throw new RangeError('Die Re-Partei hat keinen Stich, also kann sie keine Augen haben.');
-  }
-  if (s.stichlos === 'kontra' && s.augenRe !== AUGEN_GESAMT) {
-    throw new RangeError('Die Kontra-Partei hat keinen Stich, also kann sie keine Augen haben.');
   }
   for (const p of PARTEIEN) {
     const so = s.sonder[p];
@@ -162,7 +164,6 @@ function normalisiereEingabe(e = {}) {
     augenRe: Number(e.augenRe),
     ansagen: { re: Boolean(e.ansagen?.re), kontra: Boolean(e.ansagen?.kontra) },
     absagen: { re: absage(e.absagen?.re), kontra: absage(e.absagen?.kontra) },
-    stichlos: e.stichlos ?? null,
     sonder: { re: sonder(e.sonder?.re), kontra: sonder(e.sonder?.kontra) },
     karlchen: e.karlchen ?? null,
   };
@@ -192,14 +193,14 @@ export function ermittleSieger(augen, { ansagen, absagen, stichlos }) {
   if (absagen.re !== null || absagen.kontra !== null) return null; // TSR 7.1.3
   // Ohne Absage: Gewinnregeln 1 bis 4. Nur Kontra angesagt verschiebt die Schwelle.
   const nurKontra = ansagen.kontra && !ansagen.re;
-  return augen.re >= (nurKontra ? 120 : 121) ? 're' : 'kontra';
+  return augen.re >= gewinnschwelle(augen.re + augen.kontra, nurKontra) ? 're' : 'kontra';
 }
 
 // Berechnet ein Spiel. Liefert Augen, Sieger, Punkte für die Re-Partei, Punkte je Spieler
 // und den Rechenweg (posten) für die Anzeige.
 export function auswerten(eingabe, modus) {
   const s = pruefeSpiel(eingabe, modus);
-  const augen = { re: s.augenRe, kontra: AUGEN_GESAMT - s.augenRe };
+  const augen = { re: s.augenRe, kontra: MODI[modus].augen - s.augenRe };
   const sieger = ermittleSieger(augen, s);
   const solo = s.art !== 'normal';
 
@@ -280,7 +281,7 @@ export function auswerten(eingabe, modus) {
     return s.re.includes(i) ? vRe * faktor : negiere(vRe);
   });
 
-  return { art: s.art, solo: solo, augen, sieger, vRe, faktor, delta, posten, sonder, aussetzer: s.aussetzer, re: s.re };
+  return { art: s.art, solo: solo, augen, sieger, stichlos: s.stichlos, vRe, faktor, delta, posten, sonder, aussetzer: s.aussetzer, re: s.re };
 }
 
 // Standardmäßig setzt nur der Geber aus (fünf Spieler) oder das Paar, das der Reihe nach wechselt.

@@ -29,7 +29,6 @@ function spiel(extra = {}) {
     augenRe: 121,
     ansagen: { re: false, kontra: false },
     absagen: { re: null, kontra: null },
-    stichlos: null,
     sonder: { re: { doppelkopf: 0, fuchs: 0 }, kontra: { doppelkopf: 0, fuchs: 0 } },
     karlchen: null,
     ...extra,
@@ -133,7 +132,6 @@ describe('Absagen (TSR 6.3, 7.1.1 Nr. 5 und 7, 7.1.2 Nr. 5 und 7)', () => {
         augenRe: 240,
         ansagen: { re: true, kontra: false },
         absagen: { re: 'schwarz', kontra: null },
-        stichlos: 'kontra',
       }),
       'vier',
     );
@@ -146,7 +144,6 @@ describe('Absagen (TSR 6.3, 7.1.1 Nr. 5 und 7, 7.1.2 Nr. 5 und 7)', () => {
         augenRe: 200,
         ansagen: { re: true, kontra: false },
         absagen: { re: 'schwarz', kontra: null },
-        stichlos: null,
       }),
       'vier',
     );
@@ -159,7 +156,6 @@ describe('Absagen (TSR 6.3, 7.1.1 Nr. 5 und 7, 7.1.2 Nr. 5 und 7)', () => {
         augenRe: 0,
         ansagen: { re: false, kontra: true },
         absagen: { re: null, kontra: 'schwarz' },
-        stichlos: 're',
       }),
       'vier',
     );
@@ -217,7 +213,7 @@ describe('Sonderpunkte (TSR 7.2.3)', () => {
 
   test('Partei ohne Stich kann keine Stichpunkte haben', () => {
     assert.throws(
-      () => auswerten(spiel({ augenRe: 0, stichlos: 're', sonder: { re: { doppelkopf: 1, fuchs: 0 }, kontra: { doppelkopf: 0, fuchs: 0 } } }), 'vier'),
+      () => auswerten(spiel({ augenRe: 0, sonder: { re: { doppelkopf: 1, fuchs: 0 }, kontra: { doppelkopf: 0, fuchs: 0 } } }), 'vier'),
       RangeError,
     );
   });
@@ -241,7 +237,7 @@ describe('Fünf und Sechs Spieler (TSR 10.1, Aussetzen)', () => {
   });
 
   test('Sechs Spieler, drei Re-Damen: drei gegen drei, alle spielen', () => {
-    const r = auswerten(spiel({ aussetzer: [], re: [0, 2, 4], augenRe: 121 }), 'sechsReDamen');
+    const r = auswerten(spiel({ aussetzer: [], re: [0, 2, 4], augenRe: 181 }), 'sechsReDamen'); // 360 Augen: Schwelle 181
     assert.deepEqual(r.delta, [1, -1, 1, -1, 1, -1]);
   });
 
@@ -265,7 +261,9 @@ describe('Eingabeprüfung', () => {
   });
 
   test('Ohne Stich kann die Re-Partei nicht 5 Augen haben', () => {
-    assert.throws(() => pruefeSpiel(spiel({ augenRe: 5, stichlos: 're' }), 'vier'), RangeError);
+    // Keine Stichangabe mehr: 5 Augen heißen, dass niemand schwarz ist. Das ist gültig.
+    assert.doesNotThrow(() => pruefeSpiel(spiel({ augenRe: 5 }), 'vier'));
+    assert.equal(pruefeSpiel(spiel({ augenRe: 5 }), 'vier').stichlos, null);
   });
 
   test('Fehlermeldungen sind auf Deutsch und in Du-Form', () => {

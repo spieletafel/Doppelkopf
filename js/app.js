@@ -5,7 +5,6 @@ import {
   MAX_PLAYERS,
   ZIELE,
   STORAGE_KEY,
-  AUGEN_GESAMT,
   MAX_NAME_LAENGE,
   SPIELARTEN,
   SOLO_ARTEN,
@@ -322,8 +321,8 @@ function renderGame() {
 }
 
 // ---------- Eintragen und Korrigieren ----------
-function feldAugen(wert) {
-  return html`<div class="feld" data-feld="augen"><label for="f-augen">Augen der Re-Partei</label><div class="stepper"><button type="button" data-step="-1" aria-label="Ein Auge weniger"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><input id="f-augen" type="number" inputmode="numeric" min="0" max="${AUGEN_GESAMT}" step="1" value="${wert}"><button type="button" data-step="1" aria-label="Ein Auge mehr"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div><p class="hint small muted">Kontra: <span id="kontra-augen">–</span> Augen, zusammen ${AUGEN_GESAMT}.</p></div>`;
+function feldAugen(wert, gesamt) {
+  return html`<div class="feld" data-feld="augen"><label for="f-augen">Augen der Re-Partei</label><div class="stepper"><button type="button" data-step="-1" aria-label="Ein Auge weniger"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><input id="f-augen" type="number" inputmode="numeric" min="0" max="${gesamt}" step="1" value="${wert}"><button type="button" data-step="1" aria-label="Ein Auge mehr"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div><p class="hint small muted">Kontra: <span id="kontra-augen">–</span> Augen, zusammen ${gesamt}.</p></div>`;
 }
 
 function feldStepper(id, label, min, max, wert) {
@@ -348,7 +347,6 @@ function baueFormular(modus, vorgabe, namen, rundenNr, soli = STANDARD_SOLI) {
     augenRe: '',
     ansagen: { re: false, kontra: false },
     absagen: { re: '', kontra: '' },
-    stichlos: null,
     sonder: { re: { doppelkopf: 0, fuchs: 0 }, kontra: { doppelkopf: 0, fuchs: 0 } },
     karlchen: null,
   };
@@ -356,18 +354,13 @@ function baueFormular(modus, vorgabe, namen, rundenNr, soli = STANDARD_SOLI) {
     ${artFeld(m, soli, v.art)}
     ${m.aussetzen > 0 ? html`<fieldset class="feld" data-feld="spieler"><legend>Setzt aus (genau ${m.aussetzen})</legend><div class="checks">${namen.map((nm, i) => html`<label><input type="checkbox" name="aussetzer" value="${i}" ${v.aussetzer.includes(i) ? roh('checked') : ''}><span>${nm}</span></label>`)}</div></fieldset>` : ''}
     <fieldset class="feld" data-feld="spieler"><legend id="re-legend">Re-Partei (genau ${m.re} Spieler)</legend><div class="checks">${namen.map((nm, i) => html`<label><input type="checkbox" name="re" value="${i}" ${v.re.includes(i) ? roh('checked') : ''}><span>${nm}</span></label>`)}</div><p id="re-hint" class="hint small muted">Die übrigen Mitspielenden bilden die Kontra-Partei.</p></fieldset>
-    ${feldAugen(v.augenRe)}
+    ${feldAugen(v.augenRe, m.augen)}
     <fieldset class="feld" data-feld="ansagen"><legend>Ansagen</legend><div class="checks"><label><input type="checkbox" name="ansage-re" ${v.ansagen.re ? roh('checked') : ''}><span>Re angesagt</span></label><label><input type="checkbox" name="ansage-kontra" ${v.ansagen.kontra ? roh('checked') : ''}><span>Kontra angesagt</span></label></div></fieldset>
     <fieldset class="feld" data-feld="absagen"><legend>Absagen</legend>
       <div class="feld"><label for="f-absage-re">Absage der Re-Partei</label><select id="f-absage-re" ${v.ansagen.re ? '' : roh('disabled')}>${absageOptionen(v.absagen.re)}</select></div>
       <div class="feld"><label for="f-absage-kontra">Absage der Kontra-Partei</label><select id="f-absage-kontra" ${v.ansagen.kontra ? '' : roh('disabled')}>${absageOptionen(v.absagen.kontra)}</select></div>
       <p class="hint small muted">Eine Absage braucht die eigene Ansage vorher (DDV 6.3.2).</p>
     </fieldset>
-    <fieldset class="feld" data-feld="sonder"><legend>Keine Stiche (schwarz)</legend><div class="segments">
-      <input type="radio" name="stichlos" id="stich-keiner" value="" ${v.stichlos === null ? roh('checked') : ''}><label for="stich-keiner">Beide haben Stiche</label>
-      <input type="radio" name="stichlos" id="stich-re" value="re" ${v.stichlos === 're' ? roh('checked') : ''}><label for="stich-re">Re ohne Stich</label>
-      <input type="radio" name="stichlos" id="stich-kontra" value="kontra" ${v.stichlos === 'kontra' ? roh('checked') : ''}><label for="stich-kontra">Kontra ohne Stich</label>
-    </div></fieldset>
     <fieldset class="feld" data-feld="sonderpunkte" id="sonder-punkte"><legend>Sonderpunkte</legend>
       ${feldStepper('f-dk-re', 'Doppelkopf der Re-Partei (Stich mit 40 oder mehr Augen)', 0, 12, v.sonder.re.doppelkopf)}
       ${feldStepper('f-fuchs-re', 'Füchse gefangen, Re-Partei (Karo-Ass der Gegenpartei)', 0, 2, v.sonder.re.fuchs)}
@@ -410,7 +403,6 @@ function vorgabeAusEingabe(e) {
     augenRe: e.augenRe,
     ansagen: e.ansagen,
     absagen: { re: e.absagen.re === null ? '' : String(e.absagen.re), kontra: e.absagen.kontra === null ? '' : String(e.absagen.kontra) },
-    stichlos: e.stichlos,
     sonder: e.sonder,
     karlchen: e.karlchen,
   };
@@ -441,7 +433,6 @@ function leseFormular() {
       re: f.querySelector('#f-absage-re')?.value || null,
       kontra: f.querySelector('#f-absage-kontra')?.value || null,
     },
-    stichlos: f.querySelector('input[name="stichlos"]:checked')?.value || null,
     sonder: solo
       ? { re: { ...ohneSonder }, kontra: { ...ohneSonder } }
       : {
@@ -503,7 +494,7 @@ function aktualisiereVorschau() {
   const eingabe = leseFormular();
   $('kontra-augen').textContent = eingabe.augenRe === null || Number.isNaN(eingabe.augenRe)
     ? '–'
-    : String(AUGEN_GESAMT - eingabe.augenRe);
+    : String(MODI[zustand.modus].augen - eingabe.augenRe);
   for (const fs of f.querySelectorAll('[data-feld]')) fs.removeAttribute('aria-invalid');
   const vorschau = $('vorschau');
   const fehler = $('fehler');
@@ -548,7 +539,7 @@ function aktualisiereVorschau() {
     : `Punkte je Spieler der Re-Partei ${vorzeichen(ergebnis.vRe)}, der Kontra-Partei ${vorzeichen(-ergebnis.vRe)}, Aussetzende 0.`;
   setHtml(
     vorschau,
-    html`<p class="sieg">${sieg}</p><p class="small">Spielart: ${SPIELARTEN[ergebnis.art].name}</p><p class="small">Augen ${solo ? 'Solospieler' : 'Re'} ${ergebnis.augen.re}, ${solo ? 'Gegner' : 'Kontra'} ${ergebnis.augen.kontra}</p><p class="small">${solo ? 'Solospieler' : 'Re'}: ${re}<br>${solo ? 'Gegner' : 'Kontra'}: ${kontra}${aussetzt ? html`<br>Setzt aus: ${aussetzt}` : ''}</p><p class="small">${punkte}</p><ul>${ergebnis.posten.map((p) => postenZeile(p, solo))}</ul>`,
+    html`<p class="sieg">${sieg}</p><p class="small">Spielart: ${SPIELARTEN[ergebnis.art].name}</p>${ergebnis.stichlos ? html`<p class="small">Keine Stiche: ${ergebnis.stichlos === 're' ? 'Re' : 'Kontra'} (aus den Augen abgeleitet)</p>` : ''}<p class="small">Augen ${solo ? 'Solospieler' : 'Re'} ${ergebnis.augen.re}, ${solo ? 'Gegner' : 'Kontra'} ${ergebnis.augen.kontra}</p><p class="small">${solo ? 'Solospieler' : 'Re'}: ${re}<br>${solo ? 'Gegner' : 'Kontra'}: ${kontra}${aussetzt ? html`<br>Setzt aus: ${aussetzt}` : ''}</p><p class="small">${punkte}</p><ul>${ergebnis.posten.map((p) => postenZeile(p, solo))}</ul>`,
   );
 }
 
