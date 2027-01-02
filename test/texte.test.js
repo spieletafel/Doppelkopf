@@ -45,7 +45,7 @@ describe('Pflichttexte', () => {
 
   test('Datenschutz, Hinweis und Fehler-Link stehen unter der Navigation', () => {
     assert.match(html, /Inoffizielles Hilfsmittel\. Spielnamen und Marken gehören den jeweiligen Rechteinhabern\./);
-    assert.match(html, /Datenschutz: Keine personenbezogenen Daten, Spielstände bleiben im Browser\./);
+    assert.match(html, /Datenschutz: kein Konto, kein Tracking\. Namen und Spielstände bleiben in deinem Browser\./);
     assert.match(html, /https:\/\/github\.com\/spieletafel\/Doppelkopf\/issues/);
   });
 
