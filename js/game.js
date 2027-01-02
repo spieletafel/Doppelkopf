@@ -208,7 +208,8 @@ export function ermittleSieger(augen, { ansagen, absagen, stichlos }) {
 
 // Berechnet ein Spiel. Liefert Augen, Sieger, Punkte für die Re-Partei, Punkte je Spieler
 // und den Rechenweg (posten) für die Anzeige.
-export function auswerten(eingabe, modus) {
+// `bock`: Faktor für Bockrunden, 1 oder BOCK_FAKTOR. Er gilt für alle Punkte dieses Spiels.
+export function auswerten(eingabe, modus, bock = 1) {
   const s = pruefeSpiel(eingabe, modus);
   const augen = { re: s.augenRe, kontra: MODI[modus].augen - s.augenRe };
   const sieger = ermittleSieger(augen, s);
@@ -291,7 +292,11 @@ export function auswerten(eingabe, modus) {
     return s.re.includes(i) ? vRe * faktor : negiere(vRe);
   });
 
-  return { art: s.art, solo: solo, augen, sieger, stichlos: s.stichlos, vRe, faktor, delta, posten, sonder, aussetzer: s.aussetzer, re: s.re };
+  return {
+    art: s.art, solo, augen, sieger, stichlos: s.stichlos,
+    vRe: vRe * bock, faktor, delta: delta.map((d) => d * bock), bock,
+    posten, sonder, aussetzer: s.aussetzer, re: s.re,
+  };
 }
 
 // Standardmäßig setzt nur der Geber aus (fünf Spieler) oder das Paar, das der Reihe nach wechselt.
@@ -304,8 +309,55 @@ export function vorschlagAussetzer(modus, rundenNr) {
   return Array.from({ length: m.aussetzen }, (_, i) => k * m.aussetzen + i);
 }
 
+export const BOCK_FAKTOR = 2;
+
+// Der Geber wechselt mit jedem Spiel: Spiel 1 gibt Platz 0, Spiel 2 Platz 1 und so weiter.
+export function geberVon(modus, nr) {
+  return (nr - 1) % MODI[modus].spieler;
+}
+
+// Bockrunde: Ab dem Spiel nach dem Auslöser zählen alle Punkte doppelt, bis der Auslöser-Geber
+// wieder gibt. Dieses Spiel zählt nicht mehr doppelt. Eine laufende Bockrunde wird nicht verschachtelt.
+// Liefert für das nächste Spiel die Daten der aktiven Bockrunde oder null.
+export function bockInfo(state) {
+  const liste = spielListe(state);
+  const nr = liste.length + 1;
+  const n = MODI[state.modus].spieler;
+  for (const e of state.ereignisse) {
+    if (e.typ !== 'bock') continue;
+    const a = liste.find((x) => x.id === e.ausloeser);
+    if (a && nr > a.nr && nr < a.nr + n) {
+      return { ausloeserNr: a.nr, gebenBis: geberVon(state.modus, a.nr) };
+    }
+  }
+  return null;
+}
+
+// Faktor für das nächste Spiel.
+export function bockFaktorNaechstes(state) {
+  return bockInfo(state) ? BOCK_FAKTOR : 1;
+}
+
+// Ob die Bockrunde nach diesem Spiel angeboten werden soll: Nullspiel (keine Stiche) oder verlorenes Solo
+// gelten als üblicher Auslöser (Hausregel, nicht in den TSR).
+export function bockVorschlag(eingabe, modus) {
+  const e = auswerten(eingabe, modus);
+  return e.stichlos !== null || (e.solo && e.sieger === 'kontra');
+}
+
+// Startet eine Bockrunde nach dem zuletzt eingetragenen Spiel.
+export function bockStarten(state) {
+  if (!state.bockrunden) throw new RangeError('Bockrunden sind in dieser Runde ausgeschaltet.');
+  if (beendet(state)) throw new RangeError('Das Spiel ist beendet.');
+  const liste = spielListe(state);
+  if (liste.length === 0) throw new RangeError('Vor der ersten Bockrunde muss ein Spiel eingetragen sein.');
+  if (bockInfo(state)) throw new RangeError('Es läuft schon eine Bockrunde.');
+  return hinzu(state, { typ: 'bock', ausloeser: liste[liste.length - 1].id });
+}
+
 // `soli`: die vom Spielleiter erlaubten Soli (Schlüssel aus SOLO_ARTEN). Standard: alle.
-export function neuesSpiel({ modus, spieler, ziel = null, soli = STANDARD_SOLI }) {
+// `bockrunden`: ob Bockrunden angeboten werden. Standard: an.
+export function neuesSpiel({ modus, spieler, ziel = null, soli = STANDARD_SOLI, bockrunden = true }) {
   const m = MODI[modus];
   if (!m) throw new RangeError('Unbekannter Spielmodus.');
   if (!Array.isArray(spieler) || spieler.length !== m.spieler) {
@@ -313,7 +365,7 @@ export function neuesSpiel({ modus, spieler, ziel = null, soli = STANDARD_SOLI }
   }
   if (!ZIELE.includes(ziel)) throw new RangeError('Unbekanntes Ziel.');
   const namen = spieler.map((n, i) => String(n ?? '').trim().slice(0, MAX_NAME_LAENGE) || `Spieler ${i + 1}`);
-  return { version: 1, modus, spieler: namen, ziel, soli: leseSoli(soli), ereignisse: [], naechsteId: 1 };
+  return { version: 1, modus, spieler: namen, ziel, soli: leseSoli(soli), bockrunden: bockrunden !== false, ereignisse: [], naechsteId: 1 };
 }
 
 // Nur bekannte Soli, in fester Reihenfolge. Unbekannte Einträge fallen weg.
@@ -344,7 +396,7 @@ export function eintragen(state, eingabe) {
   if (beendet(state)) throw new RangeError('Das Spiel ist beendet. Du kannst nur noch korrigieren oder zurücknehmen.');
   const s = pruefeSpiel(eingabe, state.modus);
   pruefeErlaubt(state, s);
-  return hinzu(state, { typ: 'spiel', eingabe: s });
+  return hinzu(state, { typ: 'spiel', eingabe: s, bock: bockFaktorNaechstes(state) });
 }
 
 export function korrigieren(state, id, eingabe) {
@@ -379,7 +431,7 @@ export function spielListe(state) {
   const nach = new Map();
   for (const e of state.ereignisse) {
     if (e.typ === 'spiel') {
-      const eintrag = { id: e.id, eingabe: e.eingabe, korrigiert: false, geloescht: false };
+      const eintrag = { id: e.id, eingabe: e.eingabe, bock: e.bock ?? 1, korrigiert: false, geloescht: false };
       liste.push(eintrag);
       nach.set(e.id, eintrag);
     } else if (e.typ === 'korrektur') {
@@ -407,7 +459,7 @@ export function beendet(state) {
 
 // Stand je Spieler: Punkte, Anzahl der gespielten Spiele, und je Spiel die Auswertung.
 export function stand(state) {
-  const spiele = spielListe(state).map((sp) => ({ ...sp, ergebnis: auswerten(sp.eingabe, state.modus) }));
+  const spiele = spielListe(state).map((sp) => ({ ...sp, ergebnis: auswerten(sp.eingabe, state.modus, sp.bock) }));
   const punkte = state.spieler.map(() => 0);
   const gespielt = state.spieler.map(() => 0);
   for (const sp of spiele) {
@@ -448,11 +500,15 @@ export function normalisiereZustand(raw) {
     if (!e || typeof e !== 'object' || !Number.isInteger(e.id)) continue;
     try {
       if (e.typ === 'spiel') {
-        ereignisse.push({ id: e.id, typ: 'spiel', eingabe: pruefeSpiel(e.eingabe, raw.modus) });
+        ereignisse.push({
+          id: e.id, typ: 'spiel', eingabe: pruefeSpiel(e.eingabe, raw.modus), bock: e.bock === BOCK_FAKTOR ? BOCK_FAKTOR : 1,
+        });
       } else if (e.typ === 'korrektur') {
         ereignisse.push({ id: e.id, typ: 'korrektur', ziel: e.ziel, eingabe: pruefeSpiel(e.eingabe, raw.modus) });
       } else if (e.typ === 'loeschung') {
         ereignisse.push({ id: e.id, typ: 'loeschung', ziel: e.ziel });
+      } else if (e.typ === 'bock' && Number.isInteger(e.ausloeser)) {
+        ereignisse.push({ id: e.id, typ: 'bock', ausloeser: e.ausloeser });
       } else if (e.typ === 'beenden') {
         ereignisse.push({ id: e.id, typ: 'beenden' });
       }
@@ -467,6 +523,7 @@ export function normalisiereZustand(raw) {
     spieler: raw.spieler.map((n, i) => String(n ?? '').slice(0, MAX_NAME_LAENGE) || `Spieler ${i + 1}`),
     ziel: ZIELE.includes(raw.ziel) ? raw.ziel : null, // älterer Stand ohne Ziel: ohne Ziel
     soli: leseSoli(raw.soli), // älterer Stand ohne Soli-Liste: alle Soli an
+    bockrunden: raw.bockrunden !== false, // älterer Stand ohne Schalter: an
     ereignisse,
     naechsteId: Math.max(Number(raw.naechsteId) || 1, hoechste + 1),
   };

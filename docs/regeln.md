@@ -92,6 +92,18 @@ Beim Solo spielt ein Spieler allein gegen die drei anderen (TSR 2.4.7). Der Solo
 - **Trumpf und Rangfolge** (TSR 2.3.4 bis 2.3.7) erfasst die App nicht. Sie braucht nur die Augen.
 - **Einschalten durch den Spielleiter:** Auf der Startseite wählt man, welche Soli erlaubt sind. Standard sind alle sieben, weil der DDV sie alle vorsieht. Ein ausgeschaltetes Solo lässt sich für neue Spiele nicht wählen. Bereits eingetragene Soli bleiben korrigierbar.
 
+## Bockrunden (Hausregel)
+
+Nicht in den Turnierregeln. Die App bietet sie an, wenn der Spielleiter sie beim Spielbeginn eingeschaltet hat (Standard: an).
+
+- Nach jedem neu eingetragenen Spiel fragt die App, ob eine Bockrunde beginnen soll. Bei Abbrechen beginnt keine.
+- Ab dem nächsten Spiel zählen alle Punkte doppelt, auch die Sonderpunkte. Die Bockrunde endet mit dem Spiel, in dem der Geber des auslösenden Spiels wieder gibt. Dieses Spiel zählt nicht mehr doppelt. Bei vier Spielern sind das die drei folgenden Spiele.
+- Der Geber wechselt mit jedem Spiel. Spiel 1 gibt Platz 1, Spiel 2 Platz 2, und so weiter.
+- Eine laufende Bockrunde wird nicht verlängert oder gestapelt. Nach ihrem Ende kann eine neue beginnen.
+- Als üblicher Auslöser gilt ein Nullspiel (niemand hat Stiche) oder ein verlorenes Solo. Die App markiert das im Dialog, bietet aber auch bei allen anderen Spielen an.
+- Das Spiel, das die Bockrunde auslöst, zählt einfach. Wird es gelöscht, endet die Bockrunde.
+- Offen: Ob die Bockrunde beim Sechser-Tisch mit zwei Aussetzern oder beim Solo anders läuft, ist nicht geregelt. Die App nimmt dieselbe Zählung wie bei den anderen Spielen.
+
 ## Spielmodi
 
 | Modus | Regel | Quelle |

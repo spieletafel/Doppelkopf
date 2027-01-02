@@ -93,6 +93,14 @@
             <div id="solo-options" class="segments solo-row"></div>
             <p id="solo-hint" class="hint small muted"></p>
           </fieldset>
+          <fieldset class="field">
+            <legend>Bockrunden</legend>
+            <div class="segments">
+              <input type="checkbox" id="bock-an" name="bock">
+              <label for="bock-an">Bockrunden anbieten</label>
+            </div>
+            <p class="hint small muted">Nach einem Spiel wird eine Bockrunde angeboten. Ab dem nächsten Spiel zählen alle Punkte doppelt, bis der Geber des Auslöser-Spiels wieder gibt. Hausregel, nicht in den Turnierregeln.</p>
+          </fieldset>
           <p class="small muted">Grundlage: <a href="docs/regeln.md">Regeln und offene Punkte</a>.</p>
         </div>
 
@@ -140,6 +148,7 @@
           </div>
           <div class="top-actions">
             <span id="sperre-pill" class="pill" hidden>Ohne Sperre</span>
+            <span id="bock-pill" class="pill" hidden></span>
             <button type="button" class="ghost chip" id="btn-undo">
               <svg class="i" aria-hidden="true"><use href="#i-undo"/></svg> Letzte Aktion
             </button>

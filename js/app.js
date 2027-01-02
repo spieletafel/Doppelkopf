@@ -24,6 +24,13 @@ import {
   nachSpielen,
   vorzeichen,
   vorschlagAussetzer,
+  spielListe,
+  bockInfo,
+  bockFaktorNaechstes,
+  bockVorschlag,
+  bockStarten,
+  geberVon,
+  BOCK_FAKTOR,
 } from './game.js';
 import { sperreUnterstuetzt, sperreSetzen, sperreAktiv } from './keep-awake.js';
 
@@ -83,7 +90,7 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 // ---------- Zustand ----------
 let zustand = null;
-const setup = { anzahl: 4, variante: 'sechsAussetzen', ziel: '', namen: Array(MAX_PLAYERS).fill(''), soli: [...STANDARD_SOLI] };
+const setup = { anzahl: 4, variante: 'sechsAussetzen', ziel: '', namen: Array(MAX_PLAYERS).fill(''), soli: [...STANDARD_SOLI], bockrunden: true };
 let einstellungen = { sperre: false };
 let formEdit = null; // { modus, id|null, vorgabe }
 
@@ -208,6 +215,7 @@ function renderSetup() {
     $('solo-options'),
     html`${SOLO_REIHE.map((k) => soloKnopf('solo', k, setup.soli.includes(k), sreDamen))}`,
   );
+  $('bock-an').checked = setup.bockrunden;
   $('solo-hint').textContent = sreDamen
     ? 'In dieser Variante gibt es keine Soli. Dafür fehlt die Regel im DDV-Text, siehe docs/regeln.md.'
     : 'Standard sind alle sieben Soli der Turnierregeln (TSR 2.3.3). Abgewählte Soli lassen sich beim Eintragen nicht wählen. Ohne Auswahl gibt es nur Normalspiele.';
@@ -242,7 +250,7 @@ function startSpiel() {
   const namen = setup.namen.slice(0, n);
   const ziel = setup.ziel === '' ? null : Number(setup.ziel);
   try {
-    zustand = neuesSpiel({ modus: modusSetup(), spieler: namen, ziel, soli: setup.soli });
+    zustand = neuesSpiel({ modus: modusSetup(), spieler: namen, ziel, soli: setup.soli, bockrunden: setup.bockrunden });
   } catch (e) {
     toast(e.message);
     return;
@@ -288,6 +296,9 @@ function renderGame() {
         : `${pluralSpiele(n)} bisher`;
   $('game-title').textContent = m.name;
   $('sperre-pill').hidden = !sperreAktiv();
+  const bi = bockInfo(zustand);
+  $('bock-pill').hidden = !bi || ende;
+  if (bi) $('bock-pill').textContent = `Bockrunde: doppelte Punkte bis ${zustand.spieler[bi.gebenBis]} wieder gibt`;
 
   setHtml(
     $('standings'),
@@ -325,7 +336,7 @@ function renderGame() {
       const aussetzt = e.aussetzer.map((i) => namen[i]).join(', ');
       const zwischen = namen.map((nm, i) => `${nm} ${vorzeichen(nach[i])}`).join(' · ');
       const post = e.posten.map((p) => postenZeile(p, e.solo));
-      return html`<li class="step"><div class="step-head"><span class="step-title">Spiel ${sp.nr}${e.solo ? ` · ${SPIELARTEN[e.art].name}` : ''}${sp.korrigiert ? ' · korrigiert' : ''}</span><div class="step-actions"><button type="button" class="ghost chip" data-aktion="korrigieren" data-id="${sp.id}" aria-label="Spiel ${sp.nr} korrigieren">Korrigieren</button><button type="button" class="ghost chip" data-aktion="loeschen" data-id="${sp.id}" aria-label="Spiel ${sp.nr} löschen"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg> Löschen</button></div></div><p class="small">Augen ${e.solo ? 'Solospieler' : 'Re'} ${e.augen.re}, ${e.solo ? 'Gegner' : 'Kontra'} ${e.augen.kontra}. ${sieger}</p>${aussetzt ? html`<p class="small muted">Setzt aus: ${aussetzt}</p>` : ''}${e.solo ? html`<p class="small muted">Solo: ${namen[e.re[0]]} allein gegen die drei anderen. Der Solospieler zählt dreifach (TSR 7.2.4).</p>` : ''}<ol>${post}</ol><p class="zwischen">${e.solo ? `Punkte Solospieler ${vorzeichen(e.delta[e.re[0]])}.` : `Punkte Re-Partei ${vorzeichen(e.vRe)}.`} Zwischenstand: ${zwischen}</p></li>`;
+      return html`<li class="step"><div class="step-head"><span class="step-title">Spiel ${sp.nr}${e.solo ? ` · ${SPIELARTEN[e.art].name}` : ''}${sp.bock === BOCK_FAKTOR ? ' · Bockrunde' : ''}${sp.korrigiert ? ' · korrigiert' : ''}</span><div class="step-actions"><button type="button" class="ghost chip" data-aktion="korrigieren" data-id="${sp.id}" aria-label="Spiel ${sp.nr} korrigieren">Korrigieren</button><button type="button" class="ghost chip" data-aktion="loeschen" data-id="${sp.id}" aria-label="Spiel ${sp.nr} löschen"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg> Löschen</button></div></div><p class="small">Augen ${e.solo ? 'Solospieler' : 'Re'} ${e.augen.re}, ${e.solo ? 'Gegner' : 'Kontra'} ${e.augen.kontra}. ${sieger}</p>${aussetzt ? html`<p class="small muted">Setzt aus: ${aussetzt}</p>` : ''}${e.solo ? html`<p class="small muted">Solo: ${namen[e.re[0]]} allein gegen die drei anderen. Der Solospieler zählt dreifach (TSR 7.2.4).</p>` : ''}<ol>${post}</ol><p class="zwischen">${e.solo ? `Punkte Solospieler ${vorzeichen(e.delta[e.re[0]])}.` : `Punkte Re-Partei ${vorzeichen(e.vRe)}.`} Zwischenstand: ${zwischen}</p></li>`;
     })}`,
   );
   if (n === 0) setHtml($('history'), html`<li class="muted">Noch keine Rechenschritte.</li>`);
@@ -544,7 +555,10 @@ function aktualisiereVorschau() {
     grund = 'Gib die Augen der Re-Partei ein.';
   } else {
     try {
-      ergebnis = auswerten(eingabe, zustand.modus);
+      const bock = formEdit?.id
+        ? (spielListe(zustand).find((x) => x.id === formEdit.id)?.bock ?? 1)
+        : bockFaktorNaechstes(zustand);
+      ergebnis = auswerten(eingabe, zustand.modus, bock);
     } catch (e) {
       grund = e.message;
     }
@@ -565,11 +579,17 @@ function aktualisiereVorschau() {
   const namen = zustand.spieler;
   const solo = ergebnis.solo;
   const ohneSieger = ergebnis.sieger === null;
+  // Punkte des Siegers: ein Spieler der Siegerpartei. Beim Solo ist das der Solospieler oder ein Gegner.
+  const siegerIdx = ergebnis.sieger === 're'
+    ? ergebnis.re[0]
+    : namen.findIndex((_, i) => !ergebnis.re.includes(i) && !ergebnis.aussetzer.includes(i));
+  const siegerPkt = ergebnis.delta[siegerIdx];
+  const pktText = siegerPkt < 0 ? vorzeichen(siegerPkt) : String(siegerPkt);
   const sieg = ohneSieger
     ? 'Niemand gewinnt. Nur Punkte fürs Erreichen und Sonderpunkte zählen (DDV 7.1.3).'
     : solo
-      ? (ergebnis.sieger === 're' ? 'Der Solospieler gewinnt.' : 'Die drei Gegner gewinnen.')
-      : `${PARTEI[ergebnis.sieger]} gewinnt.`;
+      ? (ergebnis.sieger === 're' ? `Der Solospieler gewinnt ${pktText} Pkt.` : `Die drei Gegner gewinnen ${pktText} Pkt.`)
+      : `${PARTEI[ergebnis.sieger]} gewinnt ${pktText} Pkt.`;
   const re = ergebnis.re.map((i) => namen[i]).join(', ');
   const kontra = namen.filter((_, i) => !ergebnis.re.includes(i) && !ergebnis.aussetzer.includes(i)).join(', ');
   const aussetzt = ergebnis.aussetzer.map((i) => namen[i]).join(', ');
@@ -578,7 +598,7 @@ function aktualisiereVorschau() {
     : `Punkte je Spieler der Re-Partei ${vorzeichen(ergebnis.vRe)}, der Kontra-Partei ${vorzeichen(-ergebnis.vRe)}, Aussetzende 0.`;
   setHtml(
     vorschau,
-    html`<p class="sieg">${sieg}</p><p class="small">Spielart: ${SPIELARTEN[ergebnis.art].name}</p>${ergebnis.stichlos ? html`<p class="small">Keine Stiche: ${ergebnis.stichlos === 're' ? 'Re' : 'Kontra'} (aus den Augen abgeleitet)</p>` : ''}<p class="small">Augen ${solo ? 'Solospieler' : 'Re'} ${ergebnis.augen.re}, ${solo ? 'Gegner' : 'Kontra'} ${ergebnis.augen.kontra}</p><p class="small">${solo ? 'Solospieler' : 'Re'}: ${re}<br>${solo ? 'Gegner' : 'Kontra'}: ${kontra}${aussetzt ? html`<br>Setzt aus: ${aussetzt}` : ''}</p><p class="small">${punkte}</p><ul>${ergebnis.posten.map((p) => postenZeile(p, solo))}</ul>`,
+    html`<p class="sieg">${sieg}</p><p class="small">Spielart: ${SPIELARTEN[ergebnis.art].name}</p>${ergebnis.bock === BOCK_FAKTOR ? html`<p class="small">Bockrunde: alle Punkte dieses Spiels zählen doppelt.</p>` : ''}${ergebnis.stichlos ? html`<p class="small">Keine Stiche: ${ergebnis.stichlos === 're' ? 'Re' : 'Kontra'} (aus den Augen abgeleitet)</p>` : ''}<p class="small">Augen ${solo ? 'Solospieler' : 'Re'} ${ergebnis.augen.re}, ${solo ? 'Gegner' : 'Kontra'} ${ergebnis.augen.kontra}</p><p class="small">${solo ? 'Solospieler' : 'Re'}: ${re}<br>${solo ? 'Gegner' : 'Kontra'}: ${kontra}${aussetzt ? html`<br>Setzt aus: ${aussetzt}` : ''}</p><p class="small">${punkte}</p><ul>${ergebnis.posten.map((p) => postenZeile(p, solo))}</ul>`,
   );
 }
 
@@ -586,6 +606,7 @@ function eintragenAusFormular(ev) {
   ev.preventDefault();
   if (!zustand) return;
   const eingabe = leseFormular();
+  let neuEingetragen = false;
   try {
     if (formEdit?.id) {
       zustand = korrigieren(zustand, formEdit.id, eingabe);
@@ -593,6 +614,7 @@ function eintragenAusFormular(ev) {
     } else {
       zustand = eintragen(zustand, eingabe);
       toast('Spiel eingetragen');
+      neuEingetragen = true;
     }
   } catch (e) {
     $('fehler').textContent = `Eintragen nicht möglich: ${e.message}`;
@@ -602,6 +624,31 @@ function eintragenAusFormular(ev) {
   speichern();
   $('spiel-dialog').close();
   renderGame();
+  if (neuEingetragen) bockAnbieten();
+}
+
+// Nach jedem neuen Spiel: Bockrunde anbieten, wenn der Spielleiter sie eingeschaltet hat.
+// Ab dem nächsten Spiel zählen alle Punkte doppelt, bis der Geber des letzten Spiels wieder gibt.
+async function bockAnbieten() {
+  if (!zustand || !zustand.bockrunden || beendet(zustand) || bockInfo(zustand)) return;
+  const letzt = spielListe(zustand).at(-1);
+  if (!letzt) return;
+  const gibt = zustand.spieler[geberVon(zustand.modus, letzt.nr)];
+  const passt = bockVorschlag(letzt.eingabe, zustand.modus);
+  const hinweis = passt
+    ? 'Üblich nach einem Nullspiel oder verlorenen Solo. Das trifft auf dieses Spiel zu.'
+    : 'Üblich nach einem Nullspiel oder verlorenen Solo.';
+  const text = `Ab dem nächsten Spiel zählen alle Punkte doppelt, bis ${gibt} wieder gibt. ${hinweis}`;
+  if (!(await fragen({ titel: 'Bockrunde starten?', text, ok: 'Bockrunde starten' }))) return;
+  try {
+    zustand = bockStarten(zustand);
+  } catch (e) {
+    toast(e.message);
+    return;
+  }
+  speichern();
+  renderGame();
+  toast('Bockrunde gestartet');
 }
 
 // ---------- Endstand ----------
@@ -654,6 +701,7 @@ function vorlageAusSpiel(z) {
   setup.ziel = z.ziel === null ? '' : String(z.ziel);
   setup.namen = [...z.spieler, ...Array(MAX_PLAYERS).fill('')].slice(0, MAX_PLAYERS);
   setup.soli = [...(z.soli ?? STANDARD_SOLI)];
+  setup.bockrunden = z.bockrunden !== false;
 }
 
 async function neuesSpielKlick() {
@@ -676,7 +724,7 @@ async function loeschenKlick(id) {
 }
 
 function rueckspiel() {
-  zustand = neuesSpiel({ modus: zustand.modus, spieler: zustand.spieler, ziel: zustand.ziel, soli: zustand.soli });
+  zustand = neuesSpiel({ modus: zustand.modus, spieler: zustand.spieler, ziel: zustand.ziel, soli: zustand.soli, bockrunden: zustand.bockrunden });
   speichern();
   renderGame();
   zeige('game');
@@ -762,6 +810,9 @@ function verbinde() {
       const an = new Set([...$('solo-options').querySelectorAll('input:checked')].map((i) => i.value));
       setup.soli = SOLO_ARTEN.filter((k) => an.has(k));
     }
+  });
+  $('bock-an').addEventListener('change', (e) => {
+    setup.bockrunden = e.target.checked;
   });
   $('keep-awake').addEventListener('change', (e) => sperreUmschalten(e.target.checked));
   $('btn-info').addEventListener('click', () => $('info-dialog').showModal());
